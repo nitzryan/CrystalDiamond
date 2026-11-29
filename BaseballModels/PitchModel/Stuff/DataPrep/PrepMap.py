@@ -60,8 +60,8 @@ class ZoneHeightEncoding(Enum):
     
 @dataclass(frozen=True)
 class PrepMapConfig:
-    spin_axis : SpinAxisEncoding = SpinAxisEncoding.Raw
-    zone_height : ZoneHeightEncoding = ZoneHeightEncoding.Raw   # Combined only, stuff has no location data
+    spin_axis : SpinAxisEncoding = SpinAxisEncoding.CosSin
+    zone_height : ZoneHeightEncoding = ZoneHeightEncoding.Both   # Combined only, stuff has no location data
     stuff_pca_drop : int = 0
     combined_pca_drop : int = 0
     

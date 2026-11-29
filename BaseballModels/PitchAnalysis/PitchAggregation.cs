@@ -6,6 +6,7 @@ using ShellProgressBar;
 using Db;
 using PitchAnalysis.PitchZoneBinNS;
 using static Db.DbEnums;
+using System.Collections.Generic;
 
 namespace PitchAnalysis
 {
@@ -25,7 +26,7 @@ namespace PitchAnalysis
             Foul
         }
 
-        private readonly record struct SituationModelKey(int Model, PitchClass PitchClass, int Balls, int Strikes);
+        private readonly record struct SituationModelKey(int Model, PitchClass PitchClass, bool SameHand, int Balls, int Strikes);
         private record PitchScenarioResult(PitchScenario scenario, PitchResult_Agg result);
         private readonly record struct PzcKey(int Year, PitchClass PitchClass, bool PitIsR, bool HitIsR,
             int Balls, int Strikes, int Row, int Col);
@@ -145,7 +146,8 @@ namespace PitchAnalysis
                     // Need to track total MLB values for the year to adjust: stuff per model/class/count, location per class
                     Dictionary<SituationModelKey, (double Value, int Count)> stuffValueDict = new();
                     Dictionary<SituationModelKey, (double Value, int Count)> locValueDict = new();
-                    Dictionary<SituationModelKey, (double Model, double Actual)> runValueDict = new();
+                    Dictionary<SituationModelKey, (double Model, double Actual, double ModelSq)> runValueDict = new();
+                    Dictionary<SituationModelKey, SituationValues> sitDict = new();
 
                     // Iterate through pitches in the year
                     foreach (var pva in yearGroup)
@@ -184,7 +186,7 @@ namespace PitchAnalysis
                             continue;
                         }
 
-                        // Bin value from the PREVIOUS year's bins (no leakage)
+                        // Bin value from the previous year's bins
                         if (!binCache.TryGetValue(pitchKey, out float? binValue))
                         {
                             binValue = GetBinValue(bin, pzcDict, year - 1, pitch);
@@ -210,18 +212,19 @@ namespace PitchAnalysis
                         {
                             if (pva.StuffBinRuns != null)
                             {
-                                SituationModelKey stuffKey = new(pva.Model, pitch.PitchClass, pitch.Balls, pitch.Strikes);
+                                SituationModelKey stuffKey = new(pva.Model, pitch.PitchClass, pitch.PitIsR == pitch.HitIsR, pitch.Balls, pitch.Strikes);
                                 (double value, int count) = stuffValueDict.GetValueOrDefault(stuffKey);
                                 stuffValueDict[stuffKey] = (value + pva.StuffBinRuns.Value, count + 1);
                             }
                             if (pva.LocBinRuns != null)
                             {
-                                SituationModelKey locKey = new(pva.Model, pitch.PitchClass, pitch.Balls, pitch.Strikes);
+                                SituationModelKey locKey = new(pva.Model, pitch.PitchClass, pitch.PitIsR == pitch.HitIsR, pitch.Balls, pitch.Strikes);
                                 (double value, int count) = locValueDict.GetValueOrDefault(locKey);
                                 locValueDict[locKey] = (value + pva.LocBinRuns.Value, count + 1);
 
-                                (double modelRuns, double actualRuns) = runValueDict.GetValueOrDefault(locKey);
-                                runValueDict[locKey] = (modelRuns + pva.CombinedRuns, actualRuns + pitch.RunValueSmoothedHitter);
+                                (double modelRuns, double actualRuns, double modelSq) = runValueDict.GetValueOrDefault(locKey);
+                                runValueDict[locKey] = (modelRuns + pva.CombinedRuns, actualRuns + pitch.RunValueSmoothedHitter,
+                                    modelSq + ((double)pva.CombinedRuns * pva.CombinedRuns));
                             }
                         }
 
@@ -234,23 +237,42 @@ namespace PitchAnalysis
                         var runs = runValueDict[key];
                         float locMean = (float)(loc.Value / loc.Count);
                         float stuffMean = stuff.Count > 0 ? (float)(stuff.Value / stuff.Count) : 0;
+                        float modelMean = (float)runs.Model / loc.Count;
 
-                        situationValues.Add(new SituationValues
+                        sitDict[key] = new SituationValues
                         {
                             ModelId = key.Model,
                             Year = year,
                             PitchClass = key.PitchClass,
+                            IsSameHand = key.SameHand,
                             Balls = key.Balls,
                             Strikes = key.Strikes,
                             NumPitches = loc.Count,
                             NumStuffPitches = stuff.Count,
                             LocMean = locMean,
                             StuffMean = stuffMean,
-                            SitRuns = locMean + stuffMean,
-                            ModelRuns = (float)(runs.Model / loc.Count),
+                            SitRuns = (float)(loc.Value + stuff.Value) / loc.Count,
+                            BiasRuns = 0,
+                            ModelSd = (float)Math.Sqrt(Math.Max(0, runs.ModelSq / loc.Count - modelMean * modelMean)),
+                            ModelRuns = modelMean,
                             ActualRuns = (float)(runs.Actual / loc.Count)
-                        });
+                        };
                     }
+                    // Year bias is per model/pitch class (same for every hand/count), spread across the
+                    // class's situations in proportion to each situation's spread of model values
+                    foreach (var classGroup in sitDict.Values.GroupBy(f => (f.ModelId, f.PitchClass)))
+                    {
+                        double n = classGroup.Sum(f => (double)f.NumPitches);
+                        double bias = classGroup.Sum(f => f.NumPitches * (double)(f.SitRuns)) / n;
+                        double meanSd = classGroup.Sum(f => f.NumPitches * (double)f.ModelSd) / n;
+                        
+                        foreach (SituationValues sit in classGroup)
+                        {
+                            sit.BiasRuns = (float)bias;
+                            sit.SitRuns -= sit.BiasRuns;
+                        }
+                    }
+                    situationValues.AddRange(sitDict.Values);
 
                     // Since bins are computed from previous years and used on a different year, the average
                     // values for the year will not be 0.  Adjust so that they are
@@ -259,7 +281,7 @@ namespace PitchAnalysis
                         var pitchKey = (pva.GameId, pva.PitchId);
                         PitchInfo pitch = pitchInfoDict[pitchKey];
 
-                        SituationModelKey stuffKey = new(pva.Model, pitch.PitchClass, pitch.Balls, pitch.Strikes);
+                        SituationModelKey stuffKey = new(pva.Model, pitch.PitchClass, pitch.PitIsR == pitch.HitIsR, pitch.Balls, pitch.Strikes);
 
                         // With no MLB pitches in this group there is no baseline, so the pitch isn't graded
                         if (!locValueDict.TryGetValue(stuffKey, out var mlbLoc))
@@ -274,7 +296,7 @@ namespace PitchAnalysis
                         float stuffMean = hasStuffBaseline ? (float)(mlbStuff.Value / mlbStuff.Count) : 0;
 
                         pva.LocBinRuns -= locMean;
-                        pva.SitBinRuns = locMean + stuffMean;
+                        pva.SitBinRuns = sitDict[stuffKey].SitRuns;
                         pva.StuffBinRuns = hasStuffBaseline ? pva.StuffBinRuns - stuffMean : null;
                     }
                 }

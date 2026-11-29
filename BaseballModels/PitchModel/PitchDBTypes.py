@@ -250,36 +250,6 @@ class DB_YearLeagueDeviations:
 
 
 ##############################################################################################
-class DB_SituationValues:
-	__slots__ = ('ModelId','Year','PitchClass','Balls','Strikes','NumPitches','NumStuffPitches','LocMean','StuffMean','SitRuns','ModelRuns','ActualRuns')
-
-	def __init__(self, values : tuple[any]):
-		self.ModelId = values[0]
-		self.Year = values[1]
-		self.PitchClass = values[2]
-		self.Balls = values[3]
-		self.Strikes = values[4]
-		self.NumPitches = values[5]
-		self.NumStuffPitches = values[6]
-		self.LocMean = values[7]
-		self.StuffMean = values[8]
-		self.SitRuns = values[9]
-		self.ModelRuns = values[10]
-		self.ActualRuns = values[11]
-
-	NUM_ELEMENTS = 12
-
-                            
-	def To_Tuple(self) -> tuple[any]:
-		return (self.ModelId,self.Year,self.PitchClass,self.Balls,self.Strikes,self.NumPitches,self.NumStuffPitches,self.LocMean,self.StuffMean,self.SitRuns,self.ModelRuns,self.ActualRuns)
-                        
-	@staticmethod
-	def Select_From_DB(cursor : 'sqlite3.Cursor', conditional: str, values: tuple) -> list[DB_SituationValues]:
-		items = cursor.execute("SELECT * FROM SituationValues " + conditional, values).fetchall()
-		return [DB_SituationValues(i) for i in items]
-
-
-##############################################################################################
 class DB_PitcherStuff:
 	__slots__ = ('MlbId','Year','Month','ModelId','GameId','PitchType','Scenario','NumPitches','NumStuffPitches','CountLeverage','PitchPlus','ActualPlus','StuffPlus','LocationPlus','SituationPlus','Vel','BreakHoriz','BreakVert')
 
@@ -336,6 +306,39 @@ class DB_YearPitcherDeviations:
 	def Select_From_DB(cursor : 'sqlite3.Cursor', conditional: str, values: tuple) -> list[DB_YearPitcherDeviations]:
 		items = cursor.execute("SELECT * FROM YearPitcherDeviations " + conditional, values).fetchall()
 		return [DB_YearPitcherDeviations(i) for i in items]
+
+
+##############################################################################################
+class DB_SituationValues:
+	__slots__ = ('ModelId','Year','PitchClass','IsSameHand','Balls','Strikes','NumPitches','NumStuffPitches','LocMean','StuffMean','SitRuns','BiasRuns','ModelSd','ModelRuns','ActualRuns')
+
+	def __init__(self, values : tuple[any]):
+		self.ModelId = values[0]
+		self.Year = values[1]
+		self.PitchClass = values[2]
+		self.IsSameHand = values[3]
+		self.Balls = values[4]
+		self.Strikes = values[5]
+		self.NumPitches = values[6]
+		self.NumStuffPitches = values[7]
+		self.LocMean = values[8]
+		self.StuffMean = values[9]
+		self.SitRuns = values[10]
+		self.BiasRuns = values[11]
+		self.ModelSd = values[12]
+		self.ModelRuns = values[13]
+		self.ActualRuns = values[14]
+
+	NUM_ELEMENTS = 15
+
+                            
+	def To_Tuple(self) -> tuple[any]:
+		return (self.ModelId,self.Year,self.PitchClass,self.IsSameHand,self.Balls,self.Strikes,self.NumPitches,self.NumStuffPitches,self.LocMean,self.StuffMean,self.SitRuns,self.BiasRuns,self.ModelSd,self.ModelRuns,self.ActualRuns)
+                        
+	@staticmethod
+	def Select_From_DB(cursor : 'sqlite3.Cursor', conditional: str, values: tuple) -> list[DB_SituationValues]:
+		items = cursor.execute("SELECT * FROM SituationValues " + conditional, values).fetchall()
+		return [DB_SituationValues(i) for i in items]
 
 
 ##############################################################################################

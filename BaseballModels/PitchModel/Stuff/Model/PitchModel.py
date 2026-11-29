@@ -56,7 +56,7 @@ DEFAULT_STUFF_RESULT_ARGS = PitchModelArgs(
     dropout=0.288,
     weight_decay=2.6e-4,
     activation_function=F.gelu,
-    num_epochs=228,
+    num_epochs=40,#228,
     batch_size=12000
 )
         
@@ -69,7 +69,7 @@ DEFAULT_STUFF_SWINGRESULTS_ARGS = PitchModelArgs(
     dropout=0.375,
     weight_decay=4.3e-7,
     activation_function=F.leaky_relu,
-    num_epochs=78,
+    num_epochs=40,#78,
     batch_size=13500
 )
 
@@ -82,7 +82,7 @@ DEFAULT_STUFF_INPLAY_ARGS = PitchModelArgs(
     dropout=0.32,
     weight_decay=4.0e-6,
     activation_function=F.relu,
-    num_epochs=124,
+    num_epochs=40,#124,
     batch_size=15000
 )
 

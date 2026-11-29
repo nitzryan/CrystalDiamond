@@ -12,9 +12,9 @@ namespace PitchDb
 		public DbSet<PitchModelResultBasis> PitchModelResultBasis {get; set;}
 		public DbSet<Output_PitchValueAggregation> Output_PitchValueAggregation {get; set;}
 		public DbSet<YearLeagueDeviations> YearLeagueDeviations {get; set;}
-		public DbSet<SituationValues> SituationValues {get; set;}
 		public DbSet<PitcherStuff> PitcherStuff {get; set;}
 		public DbSet<YearPitcherDeviations> YearPitcherDeviations {get; set;}
+		public DbSet<SituationValues> SituationValues {get; set;}
 
 		public PitchDbContext(DbContextOptions<PitchDbContext> options) : base(options) { }
 
@@ -28,9 +28,9 @@ namespace PitchDb
 			modelBuilder.Entity<PitchModelResultBasis>().HasKey(f => new {f.Year,f.ModelId,f.CountBalls,f.CountStrikes,f.OutputType});
 			modelBuilder.Entity<Output_PitchValueAggregation>().HasKey(f => new {f.Model,f.GameId,f.PitchId,f.ModelYear});
 			modelBuilder.Entity<YearLeagueDeviations>().HasKey(f => new {f.ModelId,f.Year,f.Balls,f.Strikes});
-			modelBuilder.Entity<SituationValues>().HasKey(f => new {f.ModelId,f.Year,f.PitchClass,f.Balls,f.Strikes});
 			modelBuilder.Entity<PitcherStuff>().HasKey(f => new {f.MlbId,f.Year,f.Month,f.ModelId,f.GameId,f.PitchType,f.Scenario});
 			modelBuilder.Entity<YearPitcherDeviations>().HasKey(f => new {f.ModelId,f.Year});
+			modelBuilder.Entity<SituationValues>().HasKey(f => new {f.ModelId,f.Year,f.PitchClass,f.IsSameHand,f.Balls,f.Strikes});
 		}
 	}
 }

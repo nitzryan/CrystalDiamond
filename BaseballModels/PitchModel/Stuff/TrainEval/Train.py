@@ -15,7 +15,7 @@ cursor = pitch_db.cursor()
 
 cursor.execute("DELETE FROM Models_PitchValue")
 cursor.execute(f"INSERT INTO Models_PitchValue VALUES(1,'Base_1Year_{day_str}')")
-cursor.execute(f"INSERT INTO Models_PitchValue VALUES(2,'Base_2Year_{day_str}')")
+#cursor.execute(f"INSERT INTO Models_PitchValue VALUES(2,'Base_2Year_{day_str}')")
 pitch_db.commit()
 
 START_YEAR = 2020

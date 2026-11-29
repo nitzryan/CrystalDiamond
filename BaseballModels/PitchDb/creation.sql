@@ -235,6 +235,7 @@ CREATE TABLE SituationValues
     "ModelId" INTEGER NOT NULL,
     "Year" INTEGER NOT NULL,
     "PitchClass" INTEGER NOT NULL,
+	"IsSameHand" INTEGER NOT NULL,
     "Balls" INTEGER NOT NULL,
     "Strikes" INTEGER NOT NULL,
 
@@ -244,8 +245,10 @@ CREATE TABLE SituationValues
     "LocMean" REAL NOT NULL,
     "StuffMean" REAL NOT NULL,
     "SitRuns" REAL NOT NULL,
+	"BiasRuns" REAL NOT NULL,
+	"ModelSd" REAL NOT NULL,
     "ModelRuns" REAL NOT NULL,
     "ActualRuns" REAL NOT NULL,
 
-    PRIMARY KEY("ModelId", "Year", "PitchClass", "Balls", "Strikes")
+    PRIMARY KEY("ModelId", "Year", "PitchClass", "IsSameHand", "Balls", "Strikes")
 );

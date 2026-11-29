@@ -15,7 +15,8 @@ type_overrides = [
 
 boolean_types = [
     BooleanTypes("PlayersInTrainingData", ["IsTrain"]),
-    BooleanTypes("PitcherStatcastMonth", ["IsValid"])
+    BooleanTypes("PitcherStatcastMonth", ["IsValid"]),
+    BooleanTypes("SituationValues", ["IsSameHand"]),
                 ]
 
 linqCreation(
