@@ -61,14 +61,12 @@ namespace Db
 		public DbSet<Model_College_PitcherYear> Model_College_PitcherYear {get; set;}
 		public DbSet<Model_College_HitterProStats> Model_College_HitterProStats {get; set;}
 		public DbSet<Model_College_PitcherProStats> Model_College_PitcherProStats {get; set;}
-		public DbSet<PitchNonStatcast> PitchNonStatcast {get; set;}
 		public DbSet<PitcherStatcastGame> PitcherStatcastGame {get; set;}
 		public DbSet<PitchDateAverages> PitchDateAverages {get; set;}
 		public DbSet<HitterStatcastMonth> HitterStatcastMonth {get; set;}
 		public DbSet<Model_Players> Model_Players {get; set;}
 		public DbSet<RunExpectancyMatrix> RunExpectancyMatrix {get; set;}
 		public DbSet<HitterYearZoneData> HitterYearZoneData {get; set;}
-		public DbSet<PitchStatcast> PitchStatcast {get; set;}
 		public DbSet<Player_YearlyWPA> Player_YearlyWPA {get; set;}
 		public DbSet<College_Player> College_Player {get; set;}
 		public DbSet<LeagueAverageAge> LeagueAverageAge {get; set;}
@@ -82,6 +80,11 @@ namespace Db
 		public DbSet<Draft_Results> Draft_Results {get; set;}
 		public DbSet<Model_HitterWarValues> Model_HitterWarValues {get; set;}
 		public DbSet<Model_PitcherWarValues> Model_PitcherWarValues {get; set;}
+		public DbSet<PitchStatcast> PitchStatcast {get; set;}
+		public DbSet<HalfInning> HalfInning {get; set;}
+		public DbSet<PitchValueLedger> PitchValueLedger {get; set;}
+		public DbSet<GameEvent> GameEvent {get; set;}
+		public DbSet<PitchNonStatcast> PitchNonStatcast {get; set;}
 
 		public SqliteDbContext(DbContextOptions<SqliteDbContext> options) : base(options) { }
 
@@ -144,14 +147,12 @@ namespace Db
 			modelBuilder.Entity<Model_College_PitcherYear>().HasKey(f => new {f.TBCId,f.Year});
 			modelBuilder.Entity<Model_College_HitterProStats>().HasKey(f => new {f.TBCId});
 			modelBuilder.Entity<Model_College_PitcherProStats>().HasKey(f => new {f.TBCId});
-			modelBuilder.Entity<PitchNonStatcast>().HasKey(f => new {f.GameId,f.PitchId});
 			modelBuilder.Entity<PitcherStatcastGame>().HasKey(f => new {f.MlbId,f.GameId});
 			modelBuilder.Entity<PitchDateAverages>().HasKey(f => new {f.Year,f.Month});
 			modelBuilder.Entity<HitterStatcastMonth>().HasKey(f => new {f.MlbId,f.Year,f.Month});
 			modelBuilder.Entity<Model_Players>().HasKey(f => new {f.MlbId});
 			modelBuilder.Entity<RunExpectancyMatrix>().HasKey(f => new {f.Year,f.LeagueId,f.CountBalls,f.CountStrikes,f.Result});
 			modelBuilder.Entity<HitterYearZoneData>().HasKey(f => new {f.Year,f.MlbId});
-			modelBuilder.Entity<PitchStatcast>().HasKey(f => new {f.GameId,f.PitchId});
 			modelBuilder.Entity<Player_YearlyWPA>().HasKey(f => new {f.MlbId,f.Year,f.IsHitter,f.IsStarter});
 			modelBuilder.Entity<College_Player>().HasKey(f => new {f.TBCId});
 			modelBuilder.Entity<LeagueAverageAge>().HasKey(f => new {f.LeagueId,f.Year,f.Month});
@@ -165,6 +166,11 @@ namespace Db
 			modelBuilder.Entity<Draft_Results>().HasKey(f => new {f.Year,f.Pick});
 			modelBuilder.Entity<Model_HitterWarValues>().HasKey(f => new {f.MlbId,f.Year,f.Month,f.Offset});
 			modelBuilder.Entity<Model_PitcherWarValues>().HasKey(f => new {f.MlbId,f.Year,f.Month,f.Offset});
+			modelBuilder.Entity<PitchStatcast>().HasKey(f => new {f.GameId,f.PitchId});
+			modelBuilder.Entity<HalfInning>().HasKey(f => new {f.GameId,f.Inning,f.IsTop});
+			modelBuilder.Entity<PitchValueLedger>().HasKey(f => new {f.Year,f.LevelId,f.LeagueId,f.Category});
+			modelBuilder.Entity<GameEvent>().HasKey(f => new {f.GameId,f.EventNum});
+			modelBuilder.Entity<PitchNonStatcast>().HasKey(f => new {f.GameId,f.PitchId});
 		}
 	}
 }

@@ -5,6 +5,8 @@ namespace Db
 		public required int GameId {get; set;}
 		public required int PitchId {get; set;}
 		public required int PaId {get; set;}
+		public required int Inning {get; set;}
+		public required bool IsTop {get; set;}
 		public required int PitcherId {get; set;}
 		public required int HitterId {get; set;}
 		public required int LeagueId {get; set;}
@@ -18,10 +20,13 @@ namespace Db
 		public required DbEnums.BaseOccupancy BaseOccupancy {get; set;}
 		public required DbEnums.PitchType PitchType {get; set;}
 		public required DbEnums.PitchPaResult PaResult {get; set;}
-		public required DbEnums.BaseOccupancy PaResultOccupancy {get; set;}
-		public required int PaResultOuts {get; set;}
-		public required int PaResultDirectRuns {get; set;}
-		public required int RunsAfterPa {get; set;}
+		public required int PostBalls {get; set;}
+		public required int PostStrike {get; set;}
+		public required int PostOuts {get; set;}
+		public required DbEnums.BaseOccupancy PostOccupancy {get; set;}
+		public required int RunsOnPitch {get; set;}
+		public required int RunsRestOfInning {get; set;}
+		public required DbEnums.StealBase StolenBaseResult {get; set;}
 		public required DbEnums.PitchResult Result {get; set;}
 		public required bool HadSwing {get; set;}
 		public required bool HadContact {get; set;}
@@ -61,8 +66,6 @@ namespace Db
 		public required float RunValueHitter {get; set;}
 		public required float RunValueSmoothedHitter {get; set;}
 		public required DbEnums.PitchScenario Scenario {get; set;}
-		public float? ModelStuff {get; set;}
-		public float? ModelPitch {get; set;}
 
 		public PitchStatcast Clone()
 		{
@@ -71,6 +74,8 @@ namespace Db
 				GameId = this.GameId,
 				PitchId = this.PitchId,
 				PaId = this.PaId,
+				Inning = this.Inning,
+				IsTop = this.IsTop,
 				PitcherId = this.PitcherId,
 				HitterId = this.HitterId,
 				LeagueId = this.LeagueId,
@@ -84,10 +89,13 @@ namespace Db
 				BaseOccupancy = this.BaseOccupancy,
 				PitchType = this.PitchType,
 				PaResult = this.PaResult,
-				PaResultOccupancy = this.PaResultOccupancy,
-				PaResultOuts = this.PaResultOuts,
-				PaResultDirectRuns = this.PaResultDirectRuns,
-				RunsAfterPa = this.RunsAfterPa,
+				PostBalls = this.PostBalls,
+				PostStrike = this.PostStrike,
+				PostOuts = this.PostOuts,
+				PostOccupancy = this.PostOccupancy,
+				RunsOnPitch = this.RunsOnPitch,
+				RunsRestOfInning = this.RunsRestOfInning,
+				StolenBaseResult = this.StolenBaseResult,
 				Result = this.Result,
 				HadSwing = this.HadSwing,
 				HadContact = this.HadContact,
@@ -127,8 +135,6 @@ namespace Db
 				RunValueHitter = this.RunValueHitter,
 				RunValueSmoothedHitter = this.RunValueSmoothedHitter,
 				Scenario = this.Scenario,
-				ModelStuff = this.ModelStuff,
-				ModelPitch = this.ModelPitch,
 			};
 		}
 	}

@@ -169,8 +169,6 @@ namespace Db
 
         public enum PitchType
         {
-            Unknown = 0,
-
             Fourseam = 1,
             Sinker = 2,
             Fastball = 14,
@@ -192,7 +190,13 @@ namespace Db
             
             Knuckleball = 10,
 
-            Eephus = -1,
+            Pitchout = 1000,
+            IntentBall = 1001,
+            AutomaticBall = 1002,
+            AutomaticStrike = 1003,
+            Eephus = 1004,
+            NonStatcastPitch = 1005,
+            Unknown = 1006,
         }
 
         public enum PitchClass
@@ -201,6 +205,40 @@ namespace Db
             Breaking = 2,
             Changeup = 3,
             Other = 4,
+        }
+
+        public enum RunValueCategory
+        {
+            StolenBase = 0,
+            CaughtStealing = 1,
+            Pickoff = 2,
+            Balk = 3,
+            PassedBall = 4,
+            DefensiveIndifference = 5,
+            OtherAdvance = 6,
+            NoPitchPa = 7,
+            WalkOff = 8,
+            Shortened = 9,
+        }
+
+        public enum HalfInningEnd
+        {
+            Completed = 0,
+            WalkOff = 1,
+            Shortened = 2,
+        }
+
+        [Flags]
+        public enum StealBase
+        {
+            None = 0,
+            SB_2B = 1,
+            SB_3B = 2,
+            SB_Home = 4,
+            CS_1B = 8,
+            CS_2B = 16,
+            CS_3B = 32,
+            CS_Home = 64
         }
 
         public static PitchClass StatcastPitchToPitchClass(PitchType pitchType)

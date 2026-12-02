@@ -7,34 +7,32 @@ using static Db.DbEnums;
 
 namespace DataAquisition.PitchModeling
 {
-    internal class PitchData
+    internal partial class PitchData
     {
-        private const int NUM_THREADS = 64; // If need to get to old MiLB data, bump up really high since data is cold on db server
+        private const int NUM_THREADS = 512; // If need to get to old MiLB data, bump up really high since data is cold on db server
         private static int progress_bar_thread = 0;
         private static List<int> thread_counts = [.. Enumerable.Repeat(0, NUM_THREADS)];
-        private const int PITCHES_PER_GAME = 500;
         private const int GAMES_TO_DROP_INDEXES = 10000;
 
         private const string PBP_LOG_DIRECTORY = Constants.DATA_AQ_DIRECTORY + "/Logs/Statcast/";
+        private static int failed_games = 0;
 
-        private static async Task<(List<PitchStatcast>, List<PitchNonStatcast>)> GetPBPThreadFunction(IEnumerable<int> gameIds, int thread_idx, ProgressBar progressBar, int totalCount)
+        private static async Task<List<GameData>> GetPBPThreadFunction(IEnumerable<int> gameIds, Dictionary<int, int> scheduledInnings, int thread_idx, ProgressBar progressBar, int totalCount)
         {
             HttpClient httpClient = new();
             using SqliteDbContext db = new(Constants.DB_OPTIONS);
-            List<PitchStatcast> pbpStatcast = new(gameIds.Count() * PITCHES_PER_GAME);
-            List<PitchNonStatcast> pbpNonStatcast = new(pbpStatcast.Count());
+            List<GameData> games = new();
             IProgress<float> progress = progressBar.AsProgress<float>();
 
             foreach (int gameId in gameIds)
             {
                 try
                 {
-                    (var statcast, var nonstatcast) = await GetPlayByPlayAsync(gameId, httpClient, db);
-                    pbpStatcast.AddRange(statcast);
-                    pbpNonStatcast.AddRange(nonstatcast);
+                    games.Add(await GetPlayByPlayAsync(gameId, scheduledInnings[gameId], httpClient, db));
                 }
                 catch (Exception e)
                 {
+                    Interlocked.Increment(ref failed_games);
                     File.WriteAllText(PBP_LOG_DIRECTORY + $"GetStatcast_{gameId}.txt", e.Message + "\n\n" + e.InnerException + "\n\n" + e.StackTrace);
                 }
 
@@ -47,7 +45,7 @@ namespace DataAquisition.PitchModeling
                 }
             }
 
-            return (pbpStatcast, pbpNonStatcast);
+            return games;
         }
 
         private static PitchPaResult GetResult(JsonElement resultElement)
@@ -182,17 +180,23 @@ namespace DataAquisition.PitchModeling
             return scenario;
         }
 
-        private static (PitchResult, bool, bool, bool, bool) GetPitchResult(JsonElement pitchEvent)
+        private static PitchOutcome GetPitchResult(JsonElement pitchEvent, int strikes)
         {
             var details = pitchEvent.GetProperty("details");
-            bool isInPlay = details.GetProperty("isInPlay").GetBoolean();
+            if (pitchEvent.GetProperty("type").GetString() == "no_pitch")
+            {
+                return details.GetProperty("isBall").GetBoolean()
+                    ? new PitchOutcome(PitchResult.Ball, false, false, PitchType.AutomaticBall)
+                    : new PitchOutcome(PitchResult.CalledStrike, false, false, PitchType.AutomaticStrike);
+            }
+
             string? code = details.GetProperty("code").GetString();
 
             bool hadSwing = true;
             bool hadContact = true;
-            bool skipPitch = false;
             PitchResult pitchResult;
-            
+            PitchType? specialType = null;
+
             switch (code)
             {
                 case "C":
@@ -220,38 +224,58 @@ namespace DataAquisition.PitchModeling
                     hadSwing = false;
                     hadContact = false;
                     break;
+                case "L" when strikes == 2: // Foul bunt for strike three
+                    pitchResult = PitchResult.SwingingStrike;
+                    hadContact = false;
+                    break;
                 case "F":
                 case "L":
                     pitchResult = PitchResult.Foul;
                     break;
+                
                 case "D":
                 case "X":
                 case "E":
+                    pitchResult = PitchResult.InPlay;
+                    break;
                 case "Z":
                 case "Y":
                 case "J":
                     pitchResult = PitchResult.InPlay;
+                    specialType = PitchType.Pitchout;
                     break;
-                case "V": // Automatic/Intent Ball/Strike, don't log
-                case "I":
                 case "P":
-                case "R":
+                    pitchResult = PitchResult.Ball;
+                    hadSwing = false;
+                    hadContact = false;
+                    specialType = PitchType.Pitchout;
+                    break;
                 case "Q":
-                    skipPitch = true;
-                    pitchResult = PitchResult.Ball; // Won't matter
+                    pitchResult = PitchResult.SwingingStrike;
+                    hadContact = false;
+                    specialType = PitchType.Pitchout;
+                break;
+                case "R":
+                    pitchResult = PitchResult.Foul;
+                    specialType = PitchType.Pitchout;
+                    break;
+                case "I":
+                    pitchResult = PitchResult.Ball;
+                    hadSwing = false;
+                    hadContact = false;
+                    specialType = PitchType.IntentBall;
+                    break;
+                case "V":
+                    pitchResult = PitchResult.Ball;
+                    hadSwing = false;
+                    hadContact = false;
+                    specialType = PitchType.AutomaticBall;
                     break;
                 default:
                     throw new Exception($"Unexpected code found: {code}");
             }
 
-            return (pitchResult, hadSwing, hadContact, isInPlay, skipPitch);
-        }
-
-        private static BaseOccupancy OccupancyArrayToInt(List<int?> occupancy)
-        {
-            return (occupancy[0] != null ? BaseOccupancy.B1 : BaseOccupancy.Empty) |
-                    (occupancy[1] != null ? BaseOccupancy.B2 : BaseOccupancy.Empty) |
-                    (occupancy[2] != null ? BaseOccupancy.B3 : BaseOccupancy.Empty);
+            return new PitchOutcome(pitchResult, hadSwing, hadContact, specialType);
         }
 
         private static int JsonElementToBaseInt(JsonElement b)
@@ -292,55 +316,6 @@ namespace DataAquisition.PitchModeling
             return (null, null, null, null, null);
         }
 
-        private static PitchType GetPitchType(string code)
-        {
-            switch(code)
-            {
-                case "FF":
-                    return PitchType.Fourseam;
-                case "SI":
-                    return PitchType.Sinker;
-                case "FA":
-                    return PitchType.Fastball;
-                case "FT":
-                    return PitchType.Twoseam;
-                case "FC":
-                    return PitchType.Cutter;
-                case "FS":
-                    return PitchType.Splitter;
-                case "CH":
-                    return PitchType.Changeup;
-                case "FO":
-                    return PitchType.Forkball;
-                case "SL":
-                    return PitchType.Slider;
-                case "CU":
-                    return PitchType.Curveball;
-                case "KC":
-                    return PitchType.KnuckleCurve;
-                case "ST":
-                    return PitchType.Sweeper;
-                case "SV":
-                    return PitchType.Slurve;
-                case "EP":
-                    return PitchType.Eephus;
-                case "KN":
-                    return PitchType.Knuckleball;
-                case "SC":
-                    return PitchType.Screwball;
-                case "CS":
-                    return PitchType.SlowCurve;
-                case "":
-                case "UN":
-                case "AB":
-                case "PO":
-                case "K":
-                    return PitchType.Unknown;
-                default:
-                    throw new Exception("Pitch Code Not Handled: " + code);
-            }
-        }
-
         private static int? GetPropertyIfExists(JsonElement element, string property)
         {
             if (element.TryGetProperty(property, out var propertyElement))
@@ -355,15 +330,8 @@ namespace DataAquisition.PitchModeling
             return null;
         }
 
-        private static async Task<(List<PitchStatcast>, List<PitchNonStatcast>)> GetPlayByPlayAsync(int gameId, HttpClient httpClient, SqliteDbContext db)
+        private static async Task<GameData> GetPlayByPlayAsync(int gameId, int scheduledInnings, HttpClient httpClient, SqliteDbContext db)
         {
-            // Dict to track pitch counts
-            Dictionary<int, int> pitchCountDict = new();
-        
-            List<PitchStatcast> statcastPitches = new(PITCHES_PER_GAME);
-            List<PitchNonStatcast> nonStatcastPitches = new(PITCHES_PER_GAME);
-
-            int gamePitchIndex = 0;
             var date = db.Player_Hitter_GameLog.Where(f => f.GameId == gameId).Select(f => new { f.Year, f.Month, f.LeagueId, f.LevelId }).First();
 
             HttpResponseMessage response = await httpClient.GetAsync($"https://statsapi.mlb.com/api/v1/game/{gameId}/playByPlay");
@@ -371,266 +339,32 @@ namespace DataAquisition.PitchModeling
             {
                 throw new Exception($"Getting Game log for id={gameId}: {response.StatusCode}");
             }
+
             string responseBody = await response.Content.ReadAsStringAsync();
             JsonDocument json = JsonDocument.Parse(responseBody);
             var allPlaysArray = json.RootElement.GetProperty("allPlays").EnumerateArray();
 
-            var playsByInningElement = json.RootElement.GetProperty("playsByInning").EnumerateArray();
-            // Track current state, set to impossible values to make sure they are properly getting reset upon entering
-            // Both base-occupancy and outs may change due to baserunning moves, but will just ignore, they will average out
-            // Only using to see if there are different results for different situations
-            int currentOuts = -1;
-            List<int?> baseOccupancy = [null, null, null], endBaseOccupancy = [null, null, null];
-            int currentInning = 0;
-            bool currentInningTop = false;
-            int runsScoredInning = -1;
-            int paId = 0;
-            foreach (var play in allPlaysArray)
+            GameInfo game = new(gameId, date.Year, date.Month, date.LeagueId, date.LevelId, scheduledInnings);
+            List<HalfInning> halfInningRows = new();
+            List<StateChange> changes = new();
+
+            var halfInnings = json.RootElement.GetProperty("allPlays")
+                .EnumerateArray()
+                .Select((play, paId) => (Play: play, PaId: paId))
+                .GroupBy(f => (
+                    Inning: f.Play.GetProperty("about").GetProperty("inning").GetInt32(),
+                    IsTop: f.Play.GetProperty("about").GetProperty("isTopInning").GetBoolean()))
+                .ToList();
+
+            for (int i = 0; i < halfInnings.Count; i++)
             {
-                // Check to see if new half-inning
-                JsonElement about = play.GetProperty("about");
-                int inning = about.GetProperty("inning").GetInt32();
-                bool isTop = about.GetProperty("isTopInning").GetBoolean();
-                if (inning != currentInning || isTop != currentInningTop)
-                {
-                    currentOuts = 0;
-                    baseOccupancy = [null, null, null];
-                    endBaseOccupancy = [null, null, null];
-                    currentInning = inning;
-                    currentInningTop = isTop;
-                    runsScoredInning = 0;
-
-                    // Go through all plays in inning, see how many runners scored
-                    var indInningPlays = playsByInningElement.ElementAt(inning - 1);
-                    var halfInningPlays = (isTop ? indInningPlays.GetProperty("top") : indInningPlays.GetProperty("bottom"))
-                        .EnumerateArray().Select(f => f.GetInt32());
-
-                    foreach (int playIdx in halfInningPlays)
-                    {
-                        var p = allPlaysArray.ElementAt(playIdx);
-                        var runn = p.GetProperty("runners").EnumerateArray();
-                        foreach (var r in runn)
-                        {
-                            if (r.TryGetProperty("movement", out var movementProperty)
-                                && movementProperty.TryGetProperty("end", out var endProperty)
-                                && endProperty.GetString() == "score")
-                            {
-                                runsScoredInning++;
-                            }
-                        }
-                    }
-                }
-
-                // Get results for all pitches this play
-                PitchPaResult playResult = GetResult(play.GetProperty("result"));
-                JsonElement matchup = play.GetProperty("matchup");
-                int hitterId = matchup.GetProperty("batter").GetProperty("id").GetInt32();
-                bool isBatR = matchup.GetProperty("batSide").GetProperty("code").GetString() == "R";
-                int pitcherId = matchup.GetProperty("pitcher").GetProperty("id").GetInt32();
-                bool isPitR = matchup.GetProperty("pitchHand").GetProperty("code").GetString() == "R";
-
-                // Get pitches
-                var pitchIndexArray = play.GetProperty("pitchIndex").EnumerateArray().Select(f => f.GetInt32());
-                var playEvents = play.GetProperty("playEvents");
-                int countBalls = 0;
-                int countStrikes = 0;
-
-                // Update occupancy
-                var runners = play.GetProperty("runners").EnumerateArray();
-                foreach (var runner in runners)
-                {
-                    var movement = runner.GetProperty("movement");
-                    int originBase = JsonElementToBaseInt(movement.GetProperty("originBase"));
-                    int startBase = JsonElementToBaseInt(movement.GetProperty("start"));
-                    int endBase = JsonElementToBaseInt(movement.GetProperty("end"));
-
-                    var runDetails = runner.GetProperty("details");
-                    int runnerId = runDetails.GetProperty("runner").GetProperty("id").GetInt32();
-
-                    if (endBase != -1 && endBase < 3)
-                        endBaseOccupancy[endBase] = runnerId;
-
-                    if (originBase >= 0 && originBase < 3 && endBaseOccupancy[originBase] == runnerId)
-                        endBaseOccupancy[originBase] = null;
-                    if (startBase >= 0 && startBase < 3 && endBaseOccupancy[startBase] == runnerId)
-                        endBaseOccupancy[startBase] = null;
-                }
-
-                // Get Runs scored this Pa and this inning
-                int runsScoredThisPa = runners.Count(f => f.TryGetProperty("movement", out var movementProperty) && movementProperty.TryGetProperty("end", out var endProperty) && endProperty.GetString() == "score");
-                int outsThisPa = runners.Count(f => f.TryGetProperty("movement", out var movementProperty) && movementProperty.TryGetProperty("isOut", out var isOutProperty) && isOutProperty.ValueKind != JsonValueKind.Null && isOutProperty.GetBoolean());
-                runsScoredInning -= runsScoredThisPa;
-
-                foreach (int pitchIndex in pitchIndexArray)
-                {
-                    // Get what happened on pitch
-                    var pitchEvent = playEvents[pitchIndex];
-
-                    // Make sure that event is an actual pitch
-                    bool isPitch = pitchEvent.GetProperty("isPitch").GetBoolean();
-                    if (!isPitch)
-                        continue;
-
-                    (var pitchResult, var hadSwing, var hadContact, var isInPlay, var skipPitch) = GetPitchResult(pitchEvent);
-                    
-                    // For event that wasn't a pitch (automatic ball/strike), don't log
-                    if (skipPitch)
-                        continue;
-
-                    if (!pitchEvent.TryGetProperty("pitchData", out var pitchData))
-                        continue;
-
-                    // Get scenario, capped at reasonable value
-                    int balls = Math.Min(countBalls, 3);
-                    int strikes = Math.Min(countStrikes, 2);
-                    int outs = Math.Min(currentOuts, 2);
-                    BaseOccupancy occupancy = OccupancyArrayToInt(baseOccupancy);
-                    PitchScenario scenario = GetScenario(balls, strikes, outs, occupancy, isBatR, isPitR);
-
-                    // Pitch Count
-                    if (!pitchCountDict.ContainsKey(pitcherId))
-                        pitchCountDict[pitcherId] = 0;
-
-                    int pitchCount = pitchCountDict[pitcherId] + 1;
-                    pitchCountDict[pitcherId]++;
-
-                    // Need to check if statcast data exists or not
-                    // Pre-15 had PitchFx, which will just pollute data
-                    // MiLB had 2021 for FSL, 2022 for PCL (and charlotte, but ignoring), 2023 for AAA
-                    if (date.Year >= 2015 
-                        && pitchData.TryGetProperty("startSpeed", out var startSpeedElement) 
-                        && (date.LevelId == 1 || 
-                            date.Year >= 2021 && date.LeagueId == 123 ||
-                            date.Year >= 2022 && date.LeagueId == 112 ||
-                            date.Year >= 2023 && date.LevelId == 11))
-                    {
-                        (var launchSpeed, var launchAngle, var totalDist, var hitCoordX, var hitCoordY) = GetHitData(pitchEvent);
-
-                        var coordinates = pitchData.GetProperty("coordinates");
-                        var breaks = pitchData.GetProperty("breaks");
-
-                        #pragma warning disable CS8604 // API will not return null
-                        PitchType pitchType = GetPitchType(pitchEvent.GetProperty("details").GetProperty("type").GetProperty("code").GetString());
-                        #pragma warning restore CS8604
-
-                        int? spinRate = null, spinDirection = null;
-                        if (breaks.TryGetProperty("spinRate", out var spinRateElement) && breaks.TryGetProperty("spinDirection", out var spinDirectionElement))
-                        {
-                            spinRate = spinRateElement.GetInt32();
-                            spinDirection = spinDirectionElement.GetInt32();
-                        }
-
-                        statcastPitches.Add(new PitchStatcast
-                        {
-                            GameId = gameId,
-                            PitchId = gamePitchIndex,
-                            PaId = paId,
-                            PitcherId = pitcherId,
-                            HitterId = hitterId,
-                            LeagueId = date.LeagueId == 103 || date.LeagueId == 104 ? 1 : date.LeagueId,
-                            LevelId = date.LevelId,
-                            Year = date.Year,
-                            Month = date.Month,
-                            PitcherPitchNum = pitchCount,
-                            CountBalls = balls,
-                            CountStrike = strikes,
-                            Outs = outs,
-                            BaseOccupancy = occupancy,
-
-                            PitchType = pitchType,
-                            PaResult = playResult,
-                            PaResultOccupancy = OccupancyArrayToInt(endBaseOccupancy),
-                            PaResultOuts = outsThisPa,
-                            PaResultDirectRuns = runsScoredThisPa,
-                            RunsAfterPa = runsScoredInning,
-
-                            Result = pitchResult,
-                            HadSwing = hadSwing,
-                            HadContact = hadContact,
-                            IsInPlay = isInPlay,
-                            HitIsR = isBatR,
-                            PitIsR = isPitR,
-                            VX = GetPropertyIfExistsFloat(coordinates, "vX0"),
-                            VY = GetPropertyIfExistsFloat(coordinates, "vY0"),
-                            VZ = GetPropertyIfExistsFloat(coordinates, "vZ0"),
-                            VStart = GetPropertyIfExistsFloat(pitchData, "startSpeed"),
-                            VEnd = GetPropertyIfExistsFloat(pitchData, "endSpeed"),
-                            AX = GetPropertyIfExistsFloat(coordinates, "aX"),
-                            AY = GetPropertyIfExistsFloat(coordinates, "aY"),
-                            AZ = GetPropertyIfExistsFloat(coordinates, "aZ"),
-                            PfxX = GetPropertyIfExistsFloat(coordinates, "pfxX"),
-                            PfxZ = GetPropertyIfExistsFloat(coordinates, "pfxZ"),
-                            BreakAngle = GetPropertyIfExistsFloat(breaks, "breakAngle"),
-                            BreakVertical = GetPropertyIfExistsFloat(breaks, "breakVertical"),
-                            BreakInduced = GetPropertyIfExistsFloat(breaks, "breakVerticalInduced"),
-                            BreakHorizontal = GetPropertyIfExistsFloat(breaks, "breakHorizontal"),
-                            SpinRate = GetPropertyIfExists(breaks, "spinRate"),
-                            SpinDirection = GetPropertyIfExists(breaks, "spinDirection"),
-                            PX = GetPropertyIfExistsFloat(coordinates, "pX"),
-                            PZ = GetPropertyIfExistsFloat(coordinates, "pZ"),
-                            ZoneTop = GetPropertyIfExistsFloat(pitchData, "strikeZoneTop"),
-                            ZoneBot = GetPropertyIfExistsFloat(pitchData, "strikeZoneBottom"),
-                            Extension = GetPropertyIfExistsFloat(pitchData, "extension"),
-                            X0 = GetPropertyIfExistsFloat(coordinates, "x0"),
-                            Y0 = GetPropertyIfExistsFloat(coordinates, "y0"),
-                            Z0 = GetPropertyIfExistsFloat(coordinates, "z0"),
-                            PlateTime = GetPropertyIfExistsFloat(pitchData, "plateTime"),
-                            LaunchSpeed = launchSpeed,
-                            LaunchAngle = launchAngle,
-                            TotalDist = totalDist,
-                            HitCoordX = hitCoordX,
-                            HitCoordY = hitCoordY,
-                            RunValueHitter = -100000, // Will be modified later
-                            RunValueSmoothedHitter = -100000, // Will be modified later
-                            Scenario = scenario,
-                            ModelStuff=null,
-                            ModelPitch=null,
-                        });
-                    } else {
-                        nonStatcastPitches.Add(new PitchNonStatcast
-                        {
-                            GameId = gameId,
-                            PitchId = gamePitchIndex,
-                            PitcherId = pitcherId,
-                            HitterId = hitterId,
-                            Year = date.Year,
-                            Month = date.Month,
-                            LeagueId = date.LeagueId == 103 || date.LeagueId == 104 ? 1 : date.LeagueId,
-                            LevelId = date.LevelId,
-                            PitcherPitchNum = pitchCount,
-                            CountBalls = balls,
-                            CountStrike = strikes,
-                            Outs = outs,
-                            BaseOccupancy = occupancy,
-                            PaResult = playResult,
-                            Result = pitchResult,
-                            HadSwing = hadSwing,
-                            HadContact = hadContact,
-                            IsInPlay = isInPlay,
-                            HitIsR = isBatR,
-                            PitIsR = isPitR,
-                            RunValueHitter = -100000, // Will be modified later
-                            Scenario = scenario,
-                        });
-                    }
-
-                    gamePitchIndex++;
-
-                    // Update count, outs
-                    JsonElement count = pitchEvent.GetProperty("count");
-                    countBalls = count.GetProperty("balls").GetInt32();
-                    countStrikes = count.GetProperty("strikes").GetInt32();
-                    currentOuts = count.GetProperty("outs").GetInt32();
-                }
-
-                for (int i = 0; i < 3; i++)
-                    baseOccupancy[i] = endBaseOccupancy[i];
-
-                paId++;
-                currentOuts = play.GetProperty("count").GetProperty("outs").GetInt32();
+                bool isLastHalfInning = i == (halfInnings.Count - 1);
+                var(row, halfInningChanges) = ParseHalfInning(game, [.. halfInnings[i]], isLastHalfInning);
+                halfInningRows.Add(row);
+                changes.AddRange(halfInningChanges);
             }
 
-            return (statcastPitches, nonStatcastPitches);
+            return BuildGameData(game, halfInningRows, changes);
         }
 
         public static async Task<bool> Update(int year, bool createIndex)
@@ -638,6 +372,7 @@ namespace DataAquisition.PitchModeling
             try
             {
                 using SqliteDbContext db = new(Constants.DB_OPTIONS);
+                failed_games = 0;
 
                 var alreadyLoggedStatcast = db.PitchStatcast.Where(f => f.Year == year).Select(f => f.GameId).Distinct().ToList().Order();
                 var alreadyLoggedNonStatcast = db.PitchNonStatcast.Where(f => f.Year == year).Select(f => f.GameId).Distinct().ToList().Order();
@@ -666,6 +401,12 @@ namespace DataAquisition.PitchModeling
                         }
                     }
 
+                    List<int> levelIds = db.Player_Hitter_YearAdvanced.Select(f => f.LevelId).Distinct().ToList();
+                    // Legacy value MLB API contains
+                    levelIds.Add(5442);
+                    
+                    Dictionary<int, int> scheduledInnings = GetScheduledInnings(levelIds, year);
+
                     // Split ids into groups for tasks
                     int j = 0;
                     IEnumerable<IEnumerable<int>> id_partitions = from item in gameIds
@@ -674,7 +415,7 @@ namespace DataAquisition.PitchModeling
 
                     progress_bar_thread = 0;
                     thread_counts = [.. Enumerable.Repeat(0, NUM_THREADS)];
-                    List<Task<(List<PitchStatcast>, List<PitchNonStatcast>)>> tasks = new(NUM_THREADS);
+                    List<Task<List<GameData>>> tasks = new(NUM_THREADS);
 
                     // Use transaction to speed up insert
                     await using var transaction = await db.Database.BeginTransactionAsync();
@@ -690,36 +431,31 @@ namespace DataAquisition.PitchModeling
                                     if (i >= id_partitions.Count())
                                         break;
                                     int idx = i;
-                                    Task<(List<PitchStatcast>, List<PitchNonStatcast>)> task = GetPBPThreadFunction(id_partitions.ElementAt(i), idx, progressBar, gameIds.Count());
+                                    Task<List<GameData>> task = GetPBPThreadFunction(id_partitions.ElementAt(i), scheduledInnings, idx, progressBar, gameIds.Count);
                                     tasks.Add(task);
                                 }
 
                                 // Collect data from threads, insert to db
-                                List<List<PitchStatcast>> gamesStatcast = new();
-                                List<List<PitchNonStatcast>> gamesNonStatcast = new();
+                                List<GameData> games = new();
                                 foreach (var task in tasks)
                                 {
-                                    (var pbpList, var subList) = await task;
-                                    gamesStatcast.Add(pbpList);
-                                    gamesNonStatcast.Add(subList);
-
+                                    games.AddRange(await task);
                                     progress_bar_thread++;
                                 }
 
                                 // Need to wait until all threads are done to start inserting to prevent locking the db
-                                foreach (var games in gamesStatcast)
-                                {
-                                    await db.BulkInsertAsync(games);
-                                }
-                                foreach (var games in gamesNonStatcast)
-                                {
-                                    await db.BulkInsertAsync(games);
-                                }
+                                await db.BulkInsertAsync(games.SelectMany(f => f.Statcast).ToList());
+                                await db.BulkInsertAsync(games.SelectMany(f => f.NonStatcast).ToList());
+                                await db.BulkInsertAsync(games.SelectMany(f => f.HalfInnings).ToList());
+                                await db.BulkInsertAsync(games.SelectMany(f => f.Events).ToList());
 
                                 progressBar.Tick(gameIds.Count());
                             }
 
                             await transaction.CommitAsync();
+
+                            if (failed_games > 0)
+                                Console.WriteLine($"{failed_games} games failed and were logged to {PBP_LOG_DIRECTORY}");
                         }
                         catch (Exception)
                         {

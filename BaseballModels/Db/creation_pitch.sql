@@ -3,6 +3,8 @@ CREATE TABLE PitchStatcast
     "GameId" INTEGER NOT NULL,
     "PitchId" INTEGER NOT NULL,
     "PaId" INTEGER NOT NULL,
+    "Inning" INTEGER NOT NULL,
+    "IsTop" INTEGER NOT NULL,
     "PitcherId" INTEGER NOT NULL,
     "HitterId" INTEGER NOT NULL,
     "LeagueId" INTEGER NOT NULL,
@@ -20,10 +22,17 @@ CREATE TABLE PitchStatcast
     "PitchType" INTEGER NOT NULL,
 
     "PaResult" INTEGER NOT NULL,
-    "PaResultOccupancy" INTEGER NOT NULL,
-    "PaResultOuts" INTEGER NOT NULL,
-    "PaResultDirectRuns" INTEGER NOT NULL,
-    "RunsAfterPa" INTEGER NOT NULL, 
+    -- State after the pitch's own effects. Count is 0-0 if the PA ended
+    "PostBalls" INTEGER NOT NULL,
+    "PostStrike" INTEGER NOT NULL,
+    "PostOuts" INTEGER NOT NULL,
+    "PostOccupancy" INTEGER NOT NULL,
+    "RunsOnPitch" INTEGER NOT NULL,
+    -- Runs from this pitch (inclusive) to the end of the half-inning
+    "RunsRestOfInning" INTEGER NOT NULL,
+
+    -- Steal attempts on this pitch
+    "StolenBaseResult" INTEGER NOT NULL,
 
     "Result" INTEGER NOT NULL,
     "HadSwing" INTEGER NOT NULL,
@@ -76,8 +85,6 @@ CREATE TABLE PitchStatcast
     "RunValueSmoothedHitter" REAL NOT NULL,
 
     "Scenario" INTEGER NOT NULL,
-    "ModelStuff" REAL,
-    "ModelPitch" REAL,
 
     PRIMARY KEY("GameId", "PitchId")
 );
@@ -106,9 +113,13 @@ CREATE TABLE PitchNonStatcast
     "GameId" INTEGER NOT NULL,
     "PitchId" INTEGER NOT NULL,
     "PitcherId" INTEGER NOT NULL,
+    "PaId" INTEGER NOT NULL,
+    "Inning" INTEGER NOT NULL,
+    "IsTop" INTEGER NOT NULL,
     "HitterId" INTEGER NOT NULL,
     "LeagueId" INTEGER NOT NULL,
     "LevelId" INTEGER NOT NULL,
+    "PitchType" INTEGER NOT NULL,
 
     "Year" INTEGER NOT NULL,
     "Month" INTEGER NOT NULL,
@@ -119,6 +130,14 @@ CREATE TABLE PitchNonStatcast
     "CountStrike" INTEGER NOT NULL,
     "Outs" INTEGER NOT NULL,
     "BaseOccupancy" INTEGER NOT NULL,
+
+    "PostBalls" INTEGER NOT NULL,
+    "PostStrike" INTEGER NOT NULL,
+    "PostOuts" INTEGER NOT NULL,
+    "PostOccupancy" INTEGER NOT NULL,
+    "RunsOnPitch" INTEGER NOT NULL,
+    "RunsRestOfInning" INTEGER NOT NULL,
+    "StolenBaseResult" INTEGER NOT NULL,
 
     "PaResult" INTEGER NOT NULL,
     "Result" INTEGER NOT NULL,
@@ -135,6 +154,69 @@ CREATE TABLE PitchNonStatcast
     "Scenario" INTEGER NOT NULL,
 
     PRIMARY KEY("GameId", "PitchId")
+);
+
+CREATE TABLE HalfInning
+(
+    "GameId" INTEGER NOT NULL,
+    "Inning" INTEGER NOT NULL,
+    "IsTop" INTEGER NOT NULL,
+    "LeagueId" INTEGER NOT NULL,
+    "LevelId" INTEGER NOT NULL,
+    "Year" INTEGER NOT NULL,
+
+    "StartOccupancy" INTEGER NOT NULL,
+    "Runs" INTEGER NOT NULL,
+    "IsWalkOffEligible" INTEGER NOT NULL,
+    "EndType" INTEGER NOT NULL,
+
+    PRIMARY KEY("GameId", "Inning", "IsTop")
+);
+
+CREATE TABLE GameEvent
+(
+    "GameId" INTEGER NOT NULL,
+    "PitchId" INTEGER, -- Preceding pitch
+    "EventNum" INTEGER NOT NULL, -- Order of events after that pitch
+
+    "PaId" INTEGER NOT NULL,
+    "PitcherId" INTEGER NOT NULL,
+    "HitterId" INTEGER NOT NULL,
+
+    "Inning" INTEGER NOT NULL,
+    "IsTop" INTEGER NOT NULL,
+    "LeagueId" INTEGER NOT NULL,
+    "LevelId" INTEGER NOT NULL,
+    "Year" INTEGER NOT NULL,
+    "Category" INTEGER NOT NULL,
+
+    "CountBalls" INTEGER NOT NULL,
+    "CountStrike" INTEGER NOT NULL,
+    "Outs" INTEGER NOT NULL,
+    "BaseOccupancy" INTEGER NOT NULL,
+
+    "PostBalls" INTEGER NOT NULL,
+    "PostStrike" INTEGER NOT NULL,
+    "PostOuts" INTEGER NOT NULL,
+    "PostOccupancy" INTEGER NOT NULL,
+    "RunsOnEvent" INTEGER NOT NULL,
+
+    "RunValueHitter" REAL NOT NULL,
+
+    PRIMARY KEY("GameId", "EventNum")
+);
+
+CREATE TABLE PitchValueLedger
+(
+    "Year" INTEGER NOT NULL,
+    "LevelId" INTEGER NOT NULL,
+    "LeagueId" INTEGER NOT NULL,
+    "Category" INTEGER NOT NULL,
+
+    "Occurrences" INTEGER NOT NULL,
+    "RunValue" REAL NOT NULL,
+
+    PRIMARY KEY("Year", "LevelId", "LeagueId", "Category")
 );
 
 -- Indexes created in GetStatcastData.cs
