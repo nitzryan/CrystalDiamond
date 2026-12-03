@@ -1,6 +1,8 @@
 ﻿using DataAquisition.College;
 using DataAquisition.ModelStats;
 using DataAquisition.PlayerAquisition;
+using Db;
+using static Db.DbEnums;
 
 namespace DataAquisition
 {
@@ -201,8 +203,8 @@ namespace DataAquisition
                     while (!await PitchModeling.PitchData.Update(year, year == years.Last()))
                     { }
 
-                    PitchModeling.PitchValues.UpdateUnsmoothed(year, year == years.Last() || FULL_REFRESH);
-                    PitchModeling.PitchValues.UpdateSmoothed(year, year == years.Last() || FULL_REFRESH);
+                    //PitchModeling.PitchValues.UpdateUnsmoothed(year, year == years.Last() || FULL_REFRESH);
+                    //PitchModeling.PitchValues.UpdateSmoothed(year, year == years.Last() || FULL_REFRESH);
                     PitchModeling.PitchHitterZones.Update(year, year == years.Last() || FULL_REFRESH);
 
                     PitchModeling.PitchAggregation.CreatePitcherGameBaselines(year);
@@ -231,6 +233,13 @@ namespace DataAquisition
                 Misc.GetDraftSlotValues.Update(years);
             }
 
+            foreach (var year in years)
+            {
+                //while (!await PitchModeling.PitchData.Update(year, year == years.Last()))
+                //{ }
+                PitchModeling.PitchValues.UpdateUnsmoothed(year, year == years.Last() || FULL_REFRESH);
+                PitchModeling.PitchValues.UpdateSmoothed(year, year == years.Last() || FULL_REFRESH);
+            }
             #pragma warning disable CS0162
         }
     }

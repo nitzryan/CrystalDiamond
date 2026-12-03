@@ -219,6 +219,8 @@ namespace Db
             NoPitchPa = 7,
             WalkOff = 8,
             Shortened = 9,
+            InningResidual = 10,
+            NonStatcastPitch = 11,
         }
 
         public enum HalfInningEnd
