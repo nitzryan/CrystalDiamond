@@ -380,6 +380,21 @@ namespace DataAquisition.PitchModeling
 
                 if (gameIds.Any())
                 {
+                    // Remove any partially stale data, can only fully write a game
+                    db.PitchStatcast
+                        .Where(f => gameIds.Contains(f.GameId))
+                        .ExecuteDelete();
+                    db.PitchNonStatcast
+                        .Where(f => gameIds.Contains(f.GameId))
+                        .ExecuteDelete();
+                    db.HalfInning
+                        .Where(f => gameIds.Contains(f.GameId))
+                        .ExecuteDelete();
+                    db.GameEvent
+                        .Where(f => gameIds.Contains(f.GameId))
+                        .ExecuteDelete();
+
+
                     // Drop indexes to speed up inserts
                     bool updateIndices = gameIds.Count() > GAMES_TO_DROP_INDEXES;
                     if (updateIndices)

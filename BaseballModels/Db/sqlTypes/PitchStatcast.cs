@@ -31,6 +31,7 @@ namespace Db
 		public required bool HadSwing {get; set;}
 		public required bool HadContact {get; set;}
 		public required bool IsInPlay {get; set;}
+		public required bool IsWildPitch {get; set;}
 		public required bool HitIsR {get; set;}
 		public required bool PitIsR {get; set;}
 		public float? VX {get; set;}
@@ -100,6 +101,7 @@ namespace Db
 				HadSwing = this.HadSwing,
 				HadContact = this.HadContact,
 				IsInPlay = this.IsInPlay,
+				IsWildPitch = this.IsWildPitch,
 				HitIsR = this.HitIsR,
 				PitIsR = this.PitIsR,
 				VX = this.VX,

@@ -38,6 +38,7 @@ CREATE TABLE PitchStatcast
     "HadSwing" INTEGER NOT NULL,
     "HadContact" INTEGER NOT NULL,
     "IsInPlay" INTEGER NOT NULL,
+    "IsWildPitch" INTEGER NOT NULL,
 
     -- Handidness
     "HitIsR" INTEGER NOT NULL,

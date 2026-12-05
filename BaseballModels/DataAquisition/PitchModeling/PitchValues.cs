@@ -309,6 +309,8 @@ namespace DataAquisition.PitchModeling
                 return;
 
             db.PitchValueLedger.Where(f => f.Year == year).ExecuteDelete();
+            db.RunExpectancyMatrix.Where(f => f.Year == year).ExecuteDelete();
+            pitches.ExecuteUpdate(f => f.SetProperty(g => g.RunValueSmoothedHitter, -100000f));
 
             // Only leagues with Statcast data are needed
             var leagues = pitches.Select(f => new { f.LevelId, f.LeagueId }).Distinct().ToList();
@@ -341,7 +343,6 @@ namespace DataAquisition.PitchModeling
                             {
                                 case PitchStatcast pitch:
                                     pitch.RunValueHitter = value;
-                                    pitch.RunValueSmoothedHitter = -100000;
                                     break;
                                 case PitchNonStatcast pitch:
                                     pitch.RunValueHitter = value;
@@ -402,9 +403,14 @@ namespace DataAquisition.PitchModeling
                     if (!db.PitchValueLedger.Any(f => (f.Year == year) && (f.LevelId == league.LevelId) && (f.LeagueId == league.LeagueId)))
                         throw new Exception($"No pitch value ledger for year={year} level={league.LevelId} league={league.LeagueId}");
 
-                    var lp = pitches
-                        .Where(f => (f.LevelId == league.LevelId) && (f.LeagueId == league.LeagueId))
-                        .ToList();
+                    var allPitches = pitches
+                         .Where(f => (f.LevelId == league.LevelId) && (f.LeagueId == league.LeagueId))
+                         .ToList();
+
+                    // Only pitch types that are actual pitches (not pitchout/automatic) are used
+                    var lp = allPitches.Where(f => IsActualPitchType(f.PitchType)).ToList();
+                    foreach (var pitch in allPitches.Where(f => !IsActualPitchType(f.PitchType)))
+                        pitch.RunValueSmoothedHitter = 0;
 
                     var countBallStrikeRunExpectancyMatrix = GetCountRunExpectancyMatrix(lp);
                     var bipRunExpectancyMatrix = GetBallInPlayRunExpectancyMatrix(lp);
@@ -412,7 +418,7 @@ namespace DataAquisition.PitchModeling
                     var countHBPRunExpectancyMatrix = GetCountHBPRunExpectancyMatrix(lp);
 
                     var countInPlayRunValueMatrix = GetCountInPlayRunValueMatrix(lp);
-                    var runExpectancyMatrix = GetLeagueRunExpectancyMatrix(db, year, league.LevelId, league.LeagueId, lp);
+                    var runExpectancyMatrix = GetLeagueRunExpectancyMatrix(db, year, league.LevelId, league.LeagueId, allPitches);
                     inPlayLines.AddRange(GetInPlayCheckLines(
                         year, league.LevelId, league.LeagueId, lp, countInPlayRunValueMatrix, countBIPRunExpectancyMatrix, runExpectancyMatrix));
                     using (ChildProgressBar topChild = progressBar.Spawn(lp.Count, $"Getting Pitch Run Values for {league.LeagueId}"))
@@ -449,8 +455,9 @@ namespace DataAquisition.PitchModeling
                     // Log Run Expectancy Matrix
                     if (year >= 2017)
                     {
+                        float wildPitchValue = lp.Where(f => f.IsWildPitch).Average(f => f.RunValueHitter - f.RunValueSmoothedHitter);
                         db.RunExpectancyMatrix.AddRange(GetRunExpectancyLog(
-                            year, league.LeagueId, countBallStrikeRunExpectancyMatrix, countHBPRunExpectancyMatrix, countInPlayRunValueMatrix, countAdjustments));
+                            year, league.LeagueId, countBallStrikeRunExpectancyMatrix, countHBPRunExpectancyMatrix, countInPlayRunValueMatrix, countAdjustments, wildPitchValue));
                     }
                     progressBar.Tick();
                 }
@@ -498,7 +505,8 @@ namespace DataAquisition.PitchModeling
             Dictionary<(int, int, PitchBallStrike), float> countBallStrikeMatrix,
             Dictionary<(int, int), float> countHBPMatrix,
             Dictionary<(int, int), float> countInPlayMatrix,
-            Dictionary<(int, int), float> countAdjustments)
+            Dictionary<(int, int), float> countAdjustments,
+            float wildPitchValue)
         {
             List<RunExpectancyMatrix> log = new();
             for (int balls = 0; balls < 4; balls++)
@@ -514,6 +522,11 @@ namespace DataAquisition.PitchModeling
                         (PitchResult.Foul, strikes == 2 ? 0 : strikeValue),
                         (PitchResult.HBP, countHBPMatrix[(balls, strikes)] + adjustment),
                         (PitchResult.InPlay, countInPlayMatrix[(balls, strikes)] + adjustment),
+                        (PitchResult.WildPitch, wildPitchValue),
+                        // TODO : We track the value of a Wild Pitch, but we also need the frequency
+                        // Of them, since the value of wild pitches is already spread amongst the smoothed
+                        // values, so we have to reward pitchers who don't throw them as well as punish
+                        // those that do.
                     ];
 
                     log.AddRange(results.Select(f => new RunExpectancyMatrix

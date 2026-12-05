@@ -80,11 +80,11 @@ namespace Db
 		public DbSet<Draft_Results> Draft_Results {get; set;}
 		public DbSet<Model_HitterWarValues> Model_HitterWarValues {get; set;}
 		public DbSet<Model_PitcherWarValues> Model_PitcherWarValues {get; set;}
-		public DbSet<PitchStatcast> PitchStatcast {get; set;}
 		public DbSet<HalfInning> HalfInning {get; set;}
 		public DbSet<PitchValueLedger> PitchValueLedger {get; set;}
 		public DbSet<GameEvent> GameEvent {get; set;}
 		public DbSet<PitchNonStatcast> PitchNonStatcast {get; set;}
+		public DbSet<PitchStatcast> PitchStatcast {get; set;}
 
 		public SqliteDbContext(DbContextOptions<SqliteDbContext> options) : base(options) { }
 
@@ -166,11 +166,11 @@ namespace Db
 			modelBuilder.Entity<Draft_Results>().HasKey(f => new {f.Year,f.Pick});
 			modelBuilder.Entity<Model_HitterWarValues>().HasKey(f => new {f.MlbId,f.Year,f.Month,f.Offset});
 			modelBuilder.Entity<Model_PitcherWarValues>().HasKey(f => new {f.MlbId,f.Year,f.Month,f.Offset});
-			modelBuilder.Entity<PitchStatcast>().HasKey(f => new {f.GameId,f.PitchId});
 			modelBuilder.Entity<HalfInning>().HasKey(f => new {f.GameId,f.Inning,f.IsTop});
 			modelBuilder.Entity<PitchValueLedger>().HasKey(f => new {f.Year,f.LevelId,f.LeagueId,f.Category});
 			modelBuilder.Entity<GameEvent>().HasKey(f => new {f.GameId,f.EventNum});
 			modelBuilder.Entity<PitchNonStatcast>().HasKey(f => new {f.GameId,f.PitchId});
+			modelBuilder.Entity<PitchStatcast>().HasKey(f => new {f.GameId,f.PitchId});
 		}
 	}
 }

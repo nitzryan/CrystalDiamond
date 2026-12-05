@@ -203,9 +203,9 @@ namespace DataAquisition
                     while (!await PitchModeling.PitchData.Update(year, year == years.Last()))
                     { }
 
-                    //PitchModeling.PitchValues.UpdateUnsmoothed(year, year == years.Last() || FULL_REFRESH);
-                    //PitchModeling.PitchValues.UpdateSmoothed(year, year == years.Last() || FULL_REFRESH);
-                    PitchModeling.PitchHitterZones.Update(year, year == years.Last() || FULL_REFRESH);
+                    PitchModeling.PitchValues.UpdateUnsmoothed(year, year == years.Last() || FULL_REFRESH || STATCAST_ONLY_UPDATE);
+                    PitchModeling.PitchValues.UpdateSmoothed(year, year == years.Last() || FULL_REFRESH || STATCAST_ONLY_UPDATE);
+                    PitchModeling.PitchHitterZones.Update(year, year == years.Last() || FULL_REFRESH || STATCAST_ONLY_UPDATE);
 
                     PitchModeling.PitchAggregation.CreatePitcherGameBaselines(year);
 
@@ -223,8 +223,8 @@ namespace DataAquisition
             ////////// Pitch Tracking //////////
             if (DATA_UPDATE || FULL_REFRESH || STATCAST_ONLY_UPDATE)
             {
-                PitchTracking.GeneratePitchTrajectory.Calculate(FULL_REFRESH);
-                PitchTracking.GenerateFlightpathDeltas.Calculate(FULL_REFRESH);
+                PitchTracking.GeneratePitchTrajectory.Calculate(FULL_REFRESH || STATCAST_ONLY_UPDATE);
+                PitchTracking.GenerateFlightpathDeltas.Calculate(FULL_REFRESH || STATCAST_ONLY_UPDATE);
                 PitchTracking.GenerateModelPitchData.Generate();
             }
 
@@ -233,13 +233,6 @@ namespace DataAquisition
                 Misc.GetDraftSlotValues.Update(years);
             }
 
-            foreach (var year in years)
-            {
-                //while (!await PitchModeling.PitchData.Update(year, year == years.Last()))
-                //{ }
-                PitchModeling.PitchValues.UpdateUnsmoothed(year, year == years.Last() || FULL_REFRESH);
-                PitchModeling.PitchValues.UpdateSmoothed(year, year == years.Last() || FULL_REFRESH);
-            }
             #pragma warning disable CS0162
         }
     }

@@ -71,7 +71,7 @@ boolean_types = [
     BooleanTypes("Player_Fielder_GameLog", ["Started", "IsHome"]),
     BooleanTypes("GamePlayByPlay_GameFielders", ["IsHome"]),
     BooleanTypes("College_Player", ["IsHitter", "IsPitcher", "IsEligible"]),
-    BooleanTypes("PitchStatcast", ["HadSwing", "HadContact", "IsInPlay", "HitIsR", "PitIsR", "IsTop"]),
+    BooleanTypes("PitchStatcast", ["HadSwing", "HadContact", "IsInPlay", "HitIsR", "PitIsR", "IsTop", "IsWildPitch"]),
     BooleanTypes("PitchNonStatcast", ["HadSwing", "HadContact", "IsInPlay", "HitIsR", "PitIsR", "IsTop"]),
     BooleanTypes("PitcherStatcastMonth", ["IsValid"]),
     BooleanTypes("HitterStatcastMonth", ["IsValid"]),

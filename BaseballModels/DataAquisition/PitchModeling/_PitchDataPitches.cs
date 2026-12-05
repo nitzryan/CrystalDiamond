@@ -36,7 +36,9 @@ namespace DataAquisition.PitchModeling
 
             InningState after = ApplyMovements(before with { Balls = balls, Strikes = strikes }, pitchMovements, paEnded);
             StealBase stealResult = eventMovements.Aggregate(StealBase.None, (total, f) => total | GetStealResult(f));
-            StateChange pitch = new(info, before, after, pitchEvent, outcome, null, stealResult);
+            
+            bool isWildPitch = pitchMovements.Any(f => f.EventType == "wild_pitch");
+            StateChange pitch = new(info, before, after, pitchEvent, outcome, null, stealResult, isWildPitch);
 
             StepResult events = ParseEvents(after, info, eventMovements);
             return new StepResult(events.End, [pitch, .. events.Changes]);

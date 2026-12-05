@@ -21,12 +21,10 @@ type_overrides = [
     TypeOverride("PitchFlightpathGameDelta", "FastballPitchType", "Db.DbEnums.PitchType"),
     
     TypeOverride("PitchData", "Scenario", "Db.DbEnums.PitchScenario"),
-    
-    TypeOverride("PitchData", "PaResult", "Db.DbEnums.PitchPaResult"),
                 ]
 
 boolean_types = [
-    BooleanTypes("PitchData", ["HadSwing", "HadContact", "IsInPlay", "PitIsR", "HitIsR"]),
+    BooleanTypes("PitchData", ["HadSwing", "HadContact", "IsInPlay", "PitIsR", "HitIsR", "IsWildPitch", "IsWildPitchOpportunity"]),
     BooleanTypes("PitchFlightpath", ["PitIsR"]),
     BooleanTypes("PitchZoneCompetitive", ["PitIsR", "HitIsR", "IsCompetitive", "HasEnoughSample"]),
     BooleanTypes("PitchZoneNonCompetitive", ["PitIsR", "HitIsR"])

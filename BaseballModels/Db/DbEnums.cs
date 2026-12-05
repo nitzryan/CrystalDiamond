@@ -199,6 +199,11 @@ namespace Db
             Unknown = 1006,
         }
 
+        public static bool IsActualPitchType(PitchType pt)
+        {
+            return (int)pt < 1000;
+        }
+
         public enum PitchClass
         {
             Fastball = 1,
@@ -277,6 +282,7 @@ namespace Db
             Ball = 4,
             InPlay = 5,
             HBP = 6,
+            WildPitch = 7,
         }
 
         [Flags]

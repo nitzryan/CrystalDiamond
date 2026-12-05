@@ -71,7 +71,8 @@ namespace DataAquisition.PitchModeling
             JsonElement? PitchEvent,
             PitchOutcome? Outcome,
             RunValueCategory? Category,
-            StealBase StealResult
+            StealBase StealResult,
+            bool IsWildPitch = false
         );
 
         private record struct StepResult(

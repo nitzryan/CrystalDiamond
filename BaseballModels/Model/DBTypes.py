@@ -2430,88 +2430,6 @@ class DB_Model_PitcherWarValues:
 
 
 ##############################################################################################
-class DB_PitchStatcast:
-	__slots__ = ('GameId','PitchId','PaId','Inning','IsTop','PitcherId','HitterId','LeagueId','LevelId','Year','Month','PitcherPitchNum','CountBalls','CountStrike','Outs','BaseOccupancy','PitchType','PaResult','PostBalls','PostStrike','PostOuts','PostOccupancy','RunsOnPitch','RunsRestOfInning','StolenBaseResult','Result','HadSwing','HadContact','IsInPlay','HitIsR','PitIsR','vX','vY','vZ','vStart','vEnd','aX','aY','aZ','pfxX','pfxZ','BreakAngle','BreakVertical','BreakInduced','BreakHorizontal','SpinRate','SpinDirection','pX','pZ','ZoneTop','ZoneBot','Extension','x0','y0','z0','PlateTime','LaunchSpeed','LaunchAngle','TotalDist','HitCoordX','HitCoordY','RunValueHitter','RunValueSmoothedHitter','Scenario')
-
-	def __init__(self, values : tuple[any]):
-		self.GameId = values[0]
-		self.PitchId = values[1]
-		self.PaId = values[2]
-		self.Inning = values[3]
-		self.IsTop = values[4]
-		self.PitcherId = values[5]
-		self.HitterId = values[6]
-		self.LeagueId = values[7]
-		self.LevelId = values[8]
-		self.Year = values[9]
-		self.Month = values[10]
-		self.PitcherPitchNum = values[11]
-		self.CountBalls = values[12]
-		self.CountStrike = values[13]
-		self.Outs = values[14]
-		self.BaseOccupancy = values[15]
-		self.PitchType = values[16]
-		self.PaResult = values[17]
-		self.PostBalls = values[18]
-		self.PostStrike = values[19]
-		self.PostOuts = values[20]
-		self.PostOccupancy = values[21]
-		self.RunsOnPitch = values[22]
-		self.RunsRestOfInning = values[23]
-		self.StolenBaseResult = values[24]
-		self.Result = values[25]
-		self.HadSwing = values[26]
-		self.HadContact = values[27]
-		self.IsInPlay = values[28]
-		self.HitIsR = values[29]
-		self.PitIsR = values[30]
-		self.vX = values[31]
-		self.vY = values[32]
-		self.vZ = values[33]
-		self.vStart = values[34]
-		self.vEnd = values[35]
-		self.aX = values[36]
-		self.aY = values[37]
-		self.aZ = values[38]
-		self.pfxX = values[39]
-		self.pfxZ = values[40]
-		self.BreakAngle = values[41]
-		self.BreakVertical = values[42]
-		self.BreakInduced = values[43]
-		self.BreakHorizontal = values[44]
-		self.SpinRate = values[45]
-		self.SpinDirection = values[46]
-		self.pX = values[47]
-		self.pZ = values[48]
-		self.ZoneTop = values[49]
-		self.ZoneBot = values[50]
-		self.Extension = values[51]
-		self.x0 = values[52]
-		self.y0 = values[53]
-		self.z0 = values[54]
-		self.PlateTime = values[55]
-		self.LaunchSpeed = values[56]
-		self.LaunchAngle = values[57]
-		self.TotalDist = values[58]
-		self.HitCoordX = values[59]
-		self.HitCoordY = values[60]
-		self.RunValueHitter = values[61]
-		self.RunValueSmoothedHitter = values[62]
-		self.Scenario = values[63]
-
-	NUM_ELEMENTS = 64
-
-                            
-	def To_Tuple(self) -> tuple[any]:
-		return (self.GameId,self.PitchId,self.PaId,self.Inning,self.IsTop,self.PitcherId,self.HitterId,self.LeagueId,self.LevelId,self.Year,self.Month,self.PitcherPitchNum,self.CountBalls,self.CountStrike,self.Outs,self.BaseOccupancy,self.PitchType,self.PaResult,self.PostBalls,self.PostStrike,self.PostOuts,self.PostOccupancy,self.RunsOnPitch,self.RunsRestOfInning,self.StolenBaseResult,self.Result,self.HadSwing,self.HadContact,self.IsInPlay,self.HitIsR,self.PitIsR,self.vX,self.vY,self.vZ,self.vStart,self.vEnd,self.aX,self.aY,self.aZ,self.pfxX,self.pfxZ,self.BreakAngle,self.BreakVertical,self.BreakInduced,self.BreakHorizontal,self.SpinRate,self.SpinDirection,self.pX,self.pZ,self.ZoneTop,self.ZoneBot,self.Extension,self.x0,self.y0,self.z0,self.PlateTime,self.LaunchSpeed,self.LaunchAngle,self.TotalDist,self.HitCoordX,self.HitCoordY,self.RunValueHitter,self.RunValueSmoothedHitter,self.Scenario)
-                        
-	@staticmethod
-	def Select_From_DB(cursor : 'sqlite3.Cursor', conditional: str, values: tuple) -> list[DB_PitchStatcast]:
-		items = cursor.execute("SELECT * FROM PitchStatcast " + conditional, values).fetchall()
-		return [DB_PitchStatcast(i) for i in items]
-
-
-##############################################################################################
 class DB_HalfInning:
 	__slots__ = ('GameId','Inning','IsTop','LeagueId','LevelId','Year','StartOccupancy','Runs','IsWalkOffEligible','EndType')
 
@@ -2652,6 +2570,89 @@ class DB_PitchNonStatcast:
 	def Select_From_DB(cursor : 'sqlite3.Cursor', conditional: str, values: tuple) -> list[DB_PitchNonStatcast]:
 		items = cursor.execute("SELECT * FROM PitchNonStatcast " + conditional, values).fetchall()
 		return [DB_PitchNonStatcast(i) for i in items]
+
+
+##############################################################################################
+class DB_PitchStatcast:
+	__slots__ = ('GameId','PitchId','PaId','Inning','IsTop','PitcherId','HitterId','LeagueId','LevelId','Year','Month','PitcherPitchNum','CountBalls','CountStrike','Outs','BaseOccupancy','PitchType','PaResult','PostBalls','PostStrike','PostOuts','PostOccupancy','RunsOnPitch','RunsRestOfInning','StolenBaseResult','Result','HadSwing','HadContact','IsInPlay','IsWildPitch','HitIsR','PitIsR','vX','vY','vZ','vStart','vEnd','aX','aY','aZ','pfxX','pfxZ','BreakAngle','BreakVertical','BreakInduced','BreakHorizontal','SpinRate','SpinDirection','pX','pZ','ZoneTop','ZoneBot','Extension','x0','y0','z0','PlateTime','LaunchSpeed','LaunchAngle','TotalDist','HitCoordX','HitCoordY','RunValueHitter','RunValueSmoothedHitter','Scenario')
+
+	def __init__(self, values : tuple[any]):
+		self.GameId = values[0]
+		self.PitchId = values[1]
+		self.PaId = values[2]
+		self.Inning = values[3]
+		self.IsTop = values[4]
+		self.PitcherId = values[5]
+		self.HitterId = values[6]
+		self.LeagueId = values[7]
+		self.LevelId = values[8]
+		self.Year = values[9]
+		self.Month = values[10]
+		self.PitcherPitchNum = values[11]
+		self.CountBalls = values[12]
+		self.CountStrike = values[13]
+		self.Outs = values[14]
+		self.BaseOccupancy = values[15]
+		self.PitchType = values[16]
+		self.PaResult = values[17]
+		self.PostBalls = values[18]
+		self.PostStrike = values[19]
+		self.PostOuts = values[20]
+		self.PostOccupancy = values[21]
+		self.RunsOnPitch = values[22]
+		self.RunsRestOfInning = values[23]
+		self.StolenBaseResult = values[24]
+		self.Result = values[25]
+		self.HadSwing = values[26]
+		self.HadContact = values[27]
+		self.IsInPlay = values[28]
+		self.IsWildPitch = values[29]
+		self.HitIsR = values[30]
+		self.PitIsR = values[31]
+		self.vX = values[32]
+		self.vY = values[33]
+		self.vZ = values[34]
+		self.vStart = values[35]
+		self.vEnd = values[36]
+		self.aX = values[37]
+		self.aY = values[38]
+		self.aZ = values[39]
+		self.pfxX = values[40]
+		self.pfxZ = values[41]
+		self.BreakAngle = values[42]
+		self.BreakVertical = values[43]
+		self.BreakInduced = values[44]
+		self.BreakHorizontal = values[45]
+		self.SpinRate = values[46]
+		self.SpinDirection = values[47]
+		self.pX = values[48]
+		self.pZ = values[49]
+		self.ZoneTop = values[50]
+		self.ZoneBot = values[51]
+		self.Extension = values[52]
+		self.x0 = values[53]
+		self.y0 = values[54]
+		self.z0 = values[55]
+		self.PlateTime = values[56]
+		self.LaunchSpeed = values[57]
+		self.LaunchAngle = values[58]
+		self.TotalDist = values[59]
+		self.HitCoordX = values[60]
+		self.HitCoordY = values[61]
+		self.RunValueHitter = values[62]
+		self.RunValueSmoothedHitter = values[63]
+		self.Scenario = values[64]
+
+	NUM_ELEMENTS = 65
+
+                            
+	def To_Tuple(self) -> tuple[any]:
+		return (self.GameId,self.PitchId,self.PaId,self.Inning,self.IsTop,self.PitcherId,self.HitterId,self.LeagueId,self.LevelId,self.Year,self.Month,self.PitcherPitchNum,self.CountBalls,self.CountStrike,self.Outs,self.BaseOccupancy,self.PitchType,self.PaResult,self.PostBalls,self.PostStrike,self.PostOuts,self.PostOccupancy,self.RunsOnPitch,self.RunsRestOfInning,self.StolenBaseResult,self.Result,self.HadSwing,self.HadContact,self.IsInPlay,self.IsWildPitch,self.HitIsR,self.PitIsR,self.vX,self.vY,self.vZ,self.vStart,self.vEnd,self.aX,self.aY,self.aZ,self.pfxX,self.pfxZ,self.BreakAngle,self.BreakVertical,self.BreakInduced,self.BreakHorizontal,self.SpinRate,self.SpinDirection,self.pX,self.pZ,self.ZoneTop,self.ZoneBot,self.Extension,self.x0,self.y0,self.z0,self.PlateTime,self.LaunchSpeed,self.LaunchAngle,self.TotalDist,self.HitCoordX,self.HitCoordY,self.RunValueHitter,self.RunValueSmoothedHitter,self.Scenario)
+                        
+	@staticmethod
+	def Select_From_DB(cursor : 'sqlite3.Cursor', conditional: str, values: tuple) -> list[DB_PitchStatcast]:
+		items = cursor.execute("SELECT * FROM PitchStatcast " + conditional, values).fetchall()
+		return [DB_PitchStatcast(i) for i in items]
 
 
 ##############################################################################################

@@ -12,19 +12,20 @@ namespace DataAquisition.PitchTracking
     {
         public static void Generate()
         {
-            PitchTrackingDbContext pitchDb = new(PitchTrackingDb.Connection.PITCHTRACK_DB_OPTIONS);
-            SqliteDbContext db = new(Db.Connection.DB_READONLY_OPTIONS);
+            using PitchTrackingDbContext pitchDb = new(PitchTrackingDb.Connection.PITCHTRACK_DB_OPTIONS);
+            using SqliteDbContext db = new(Db.Connection.DB_READONLY_OPTIONS);
 
             pitchDb.PitchData.ExecuteDelete();
 
             // Fetch data that will need to be queried
             var pitchStatcastDict = db
                 .PitchStatcast
-                .Select(f => new {f.GameId, f.PitchId, f.Year, f.LevelId, f.HitterId, f.PX, f.PZ, 
+                .Select(f => new {f.GameId, f.PitchId, f.Year, f.LevelId, f.HitterId,
                         f.PitIsR, f.PitcherId, f.CountBalls, f.CountStrike, f.HitIsR,
                         f.Result, f.HadSwing, f.HadContact, f.IsInPlay, f.RunValueSmoothedHitter,
-                        f.Extension, f.SpinRate, f.SpinDirection, f.Month, f.RunValueHitter, 
-                        f.Scenario, f.PaResult})
+                        f.Extension, f.SpinRate, f.SpinDirection, f.Month, f.RunValueHitter,
+                        f.Scenario, f.PitchType, f.BaseOccupancy, f.IsWildPitch
+                })
                 .ToDictionary(
                     f => (f.GameId, f.PitchId),
                     f => f
@@ -40,12 +41,13 @@ namespace DataAquisition.PitchTracking
 
             var hitterAdvancedDict = GetHitterAdvancedDict(db);
 
-
-            // Get pitches from flightpath that are not already in PitchData                
-            var pitches = pitchDb.PitchFlightpath.AsNoTracking();
-
-            int pitchCount = pitchDb.PitchFlightpath.Count();
-            if (pitchCount == 0)
+            // Get flightpaths, skipping those that aren't actual pitch types
+            var pitches = pitchDb.PitchFlightpath
+                .AsNoTracking()
+                .AsEnumerable()
+                .Where(f => IsActualPitchType(f.PitchType))
+                .ToList();
+            if (pitches.Count == 0)
                 return;
 
             // Determine a linear relationship between plateX/HAA and plateZ/VAA
@@ -53,8 +55,8 @@ namespace DataAquisition.PitchTracking
             var vaaaaDict = GetVAAAADict(pitches);
 
             // Go through each pitch that has a flightpath (those without have been filtered out)
-            List<PitchData> pitchData = new(pitchCount);
-            using (ProgressBar progressBar = new(pitchCount, $"Generating Pitch Data for model"))
+            List<PitchData> pitchData = new(pitches.Count);
+            using (ProgressBar progressBar = new(pitches.Count, $"Generating Pitch Data for model"))
             { 
                 foreach (var pitch in pitches)
                 {
@@ -62,6 +64,9 @@ namespace DataAquisition.PitchTracking
 
                     // Get processed data for that pitch
                     var ps = pitchStatcastDict[(pitch.GameId, pitch.PitchId)];
+                    if (ps.RunValueSmoothedHitter < -100)
+                        throw new Exception($"Missing run values for GameId={ps.GameId} PitchId={ps.PitchId}");
+
                     (float zoneTop, float zoneBot) = hitterZoneDict[(ps.Year, ps.HitterId)];
 
                     // Hitter quality at the level the pitch was thrown at; missing data is a hard error.
@@ -74,8 +79,8 @@ namespace DataAquisition.PitchTracking
                     }
 
                     // Get VAA/HAA above averge
-                    float haaaa = pitch.HAA - EvaluateRegression(ps.PX.Value, haaaaDict[new HAAKey(ps.PitIsR, pitch.PitchClass)]);
-                    float vaaaa = pitch.VAA - EvaluateRegression(ps.PZ.Value, vaaaaDict[pitch.PitchClass]);
+                    float haaaa = pitch.HAA - EvaluateRegression(pitch.PlateX, haaaaDict[new HAAKey(ps.PitIsR, pitch.PitchClass)]);
+                    float vaaaa = pitch.VAA - EvaluateRegression(pitch.PlateZ, vaaaaDict[pitch.PitchClass]);
 
                     // Aggregate data into 1 location
                     pitchData.Add(new PitchData
@@ -86,8 +91,6 @@ namespace DataAquisition.PitchTracking
                         LevelId = ps.LevelId,
                         Month = ps.Month,
                         Scenario = ps.Scenario,
-                        PaResult = ps.PaResult,
-                        PaResultDirectRuns = -1,
                         RunValueHitter = ps.RunValueHitter,
                         RunValueSmoothedHitter = ps.RunValueSmoothedHitter,
                         PitcherId = ps.PitcherId,
@@ -101,6 +104,8 @@ namespace DataAquisition.PitchTracking
                         HadSwing = ps.HadSwing,
                         HadContact = ps.HadContact,
                         IsInPlay = ps.IsInPlay,
+                        IsWildPitchOpportunity = (ps.BaseOccupancy != BaseOccupancy.Empty) && !ps.HadContact && (ps.Result != PitchResult.HBP),
+                        IsWildPitch = ps.IsWildPitch,
                         RunValueInPlay = ps.IsInPlay ? ps.RunValueSmoothedHitter : 0,
                         Vel = pitch.Vel,
                         Extension = ps.Extension.Value,
@@ -109,10 +114,12 @@ namespace DataAquisition.PitchTracking
                         SpinRate = ps.SpinRate.Value,
                         SpinAxis = ps.SpinDirection.Value,
                         ActiveSpin = -1000,
+                        Vaa = pitch.VAA,
+                        Haa = pitch.HAA,
                         VaaAboveAverage = vaaaa,
                         HaaAboveAverage = haaaa,
-                        PlateX = ps.PX.Value,
-                        PlateZ = ps.PZ.Value,
+                        PlateX = pitch.PlateX,
+                        PlateZ = pitch.PlateZ,
                         ZoneTop = zoneTop,
                         ZoneBot = zoneBot,
                         ISO = hitter.iso,

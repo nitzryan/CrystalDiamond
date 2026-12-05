@@ -10,8 +10,6 @@ namespace PitchTrackingDb
 		public required float RunValueSmoothedHitter {get; set;}
 		public required float RunValueHitter {get; set;}
 		public required Db.DbEnums.PitchScenario Scenario {get; set;}
-		public required Db.DbEnums.PitchPaResult PaResult {get; set;}
-		public required int PaResultDirectRuns {get; set;}
 		public required int PitcherId {get; set;}
 		public required Db.DbEnums.PitchType PitchType {get; set;}
 		public required Db.DbEnums.PitchClass PitchClass {get; set;}
@@ -27,6 +25,8 @@ namespace PitchTrackingDb
 		public required bool HadContact {get; set;}
 		public required bool IsInPlay {get; set;}
 		public required float RunValueInPlay {get; set;}
+		public required bool IsWildPitchOpportunity {get; set;}
+		public required bool IsWildPitch {get; set;}
 		public required float Vel {get; set;}
 		public required float Extension {get; set;}
 		public required float BreakInduced {get; set;}
@@ -34,6 +34,8 @@ namespace PitchTrackingDb
 		public required float SpinRate {get; set;}
 		public required float SpinAxis {get; set;}
 		public required float ActiveSpin {get; set;}
+		public required float Vaa {get; set;}
+		public required float Haa {get; set;}
 		public required float VaaAboveAverage {get; set;}
 		public required float HaaAboveAverage {get; set;}
 		public required float PlateX {get; set;}
@@ -53,8 +55,6 @@ namespace PitchTrackingDb
 				RunValueSmoothedHitter = this.RunValueSmoothedHitter,
 				RunValueHitter = this.RunValueHitter,
 				Scenario = this.Scenario,
-				PaResult = this.PaResult,
-				PaResultDirectRuns = this.PaResultDirectRuns,
 				PitcherId = this.PitcherId,
 				PitchType = this.PitchType,
 				PitchClass = this.PitchClass,
@@ -70,6 +70,8 @@ namespace PitchTrackingDb
 				HadContact = this.HadContact,
 				IsInPlay = this.IsInPlay,
 				RunValueInPlay = this.RunValueInPlay,
+				IsWildPitchOpportunity = this.IsWildPitchOpportunity,
+				IsWildPitch = this.IsWildPitch,
 				Vel = this.Vel,
 				Extension = this.Extension,
 				BreakInduced = this.BreakInduced,
@@ -77,6 +79,8 @@ namespace PitchTrackingDb
 				SpinRate = this.SpinRate,
 				SpinAxis = this.SpinAxis,
 				ActiveSpin = this.ActiveSpin,
+				Vaa = this.Vaa,
+				Haa = this.Haa,
 				VaaAboveAverage = this.VaaAboveAverage,
 				HaaAboveAverage = this.HaaAboveAverage,
 				PlateX = this.PlateX,

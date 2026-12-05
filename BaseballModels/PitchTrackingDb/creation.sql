@@ -14,8 +14,6 @@ CREATE TABLE PitchData
     "RunValueSmoothedHitter" REAL NOT NULL,
     "RunValueHitter" REAL NOT NULL,
     "Scenario" INTEGER NOT NULL,
-    "PaResult" INTEGER NOT NULL,
-    "PaResultDirectRuns" INTEGER NOT NULL,
 
     -- Map pitch to a pitcher to compare to other pitches
     "PitcherId" INTEGER NOT NULL,
@@ -39,6 +37,9 @@ CREATE TABLE PitchData
     "IsInPlay" INTEGER NOT NULL,
     "RunValueInPlay" REAL NOT NULL, -- 0 (unused) for any event not in play
 
+    "IsWildPitchOpportunity" INTEGER NOT NULL,
+    "IsWildPitch" INTEGER NOT NULL,
+
     -- Stuff Base
     "Vel" REAL NOT NULL,
     "Extension" REAL NOT NULL,
@@ -51,6 +52,8 @@ CREATE TABLE PitchData
     "ActiveSpin" REAL NOT NULL,
 
     -- Approach Angle
+    "Vaa" REAL NOT NULL,
+    "Haa" REAL NOT NULL,
     "VaaAboveAverage" REAL NOT NULL,
     "HaaAboveAverage" REAL NOT NULL,
 

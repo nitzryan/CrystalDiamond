@@ -70,6 +70,7 @@ namespace DataAquisition.PitchModeling
                 HadSwing = outcome.HadSwing,
                 HadContact = outcome.HadContact,
                 IsInPlay = outcome.Result == PitchResult.InPlay,
+                IsWildPitch = change.IsWildPitch,
                 HitIsR = play.IsBatR,
                 PitIsR = play.IsPitR,
                 Scenario = GetScenario(before.Balls, before.Strikes, before.Outs, before.Occupancy, play.IsBatR, play.IsPitR),
