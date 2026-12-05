@@ -17,6 +17,7 @@ namespace PitchDb
 		public required float StuffFoul {get; set;}
 		public required float StuffInPlay {get; set;}
 		public required float StuffInPlayExpected {get; set;}
+		public required float StuffWildPitch {get; set;}
 		public required float CombinedCalledStrike {get; set;}
 		public required float CombinedBall {get; set;}
 		public required float CombinedHBP {get; set;}
@@ -25,6 +26,7 @@ namespace PitchDb
 		public required float CombinedFoul {get; set;}
 		public required float CombinedInPlay {get; set;}
 		public required float CombinedInPlayExpected {get; set;}
+		public required float CombinedWildPitch {get; set;}
 		public required float StuffRuns {get; set;}
 		public required float CombinedRuns {get; set;}
 		public float? StuffBinRuns {get; set;}
@@ -50,6 +52,7 @@ namespace PitchDb
 				StuffFoul = this.StuffFoul,
 				StuffInPlay = this.StuffInPlay,
 				StuffInPlayExpected = this.StuffInPlayExpected,
+				StuffWildPitch = this.StuffWildPitch,
 				CombinedCalledStrike = this.CombinedCalledStrike,
 				CombinedBall = this.CombinedBall,
 				CombinedHBP = this.CombinedHBP,
@@ -58,6 +61,7 @@ namespace PitchDb
 				CombinedFoul = this.CombinedFoul,
 				CombinedInPlay = this.CombinedInPlay,
 				CombinedInPlayExpected = this.CombinedInPlayExpected,
+				CombinedWildPitch = this.CombinedWildPitch,
 				StuffRuns = this.StuffRuns,
 				CombinedRuns = this.CombinedRuns,
 				StuffBinRuns = this.StuffBinRuns,

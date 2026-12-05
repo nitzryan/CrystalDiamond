@@ -86,6 +86,19 @@ DEFAULT_STUFF_INPLAY_ARGS = PitchModelArgs(
     batch_size=15000
 )
 
+DEFAULT_STUFF_WILDPITCH_ARGS = PitchModelArgs(
+    model_variant_type=ModelVariantType.Stuff,
+    model_output_type=ModelOutputType.WildPitch,
+    learning_rate=4.4e-4,
+    block_size=64,
+    num_blocks=6,
+    dropout=0.288,
+    weight_decay=2.6e-4,
+    activation_function=F.gelu,
+    num_epochs=40,
+    batch_size=12000
+)
+
 DEFAULT_COMBINED_RESULT_ARGS = PitchModelArgs(
     model_variant_type=ModelVariantType.Combined,
     model_output_type=ModelOutputType.Result,
@@ -124,15 +137,30 @@ DEFAULT_COMBINED_INPLAY_ARGS = PitchModelArgs(
     num_epochs=56,
     batch_size=12000
 )
+
+DEFAULT_COMBINED_WILDPITCH_ARGS = PitchModelArgs(
+    model_variant_type=ModelVariantType.Combined,
+    model_output_type=ModelOutputType.WildPitch,
+    learning_rate=1.8e-4,
+    block_size=32,
+    num_blocks=4,
+    dropout=0.15,
+    weight_decay=5.7e-3,
+    activation_function=F.silu,
+    num_epochs=200,
+    batch_size=18500
+)
         
 DEFAULT_ARGS_MAP = {
     (ModelVariantType.Stuff, ModelOutputType.Result) : DEFAULT_STUFF_RESULT_ARGS,
     (ModelVariantType.Stuff, ModelOutputType.SwingResults) : DEFAULT_STUFF_SWINGRESULTS_ARGS,
     (ModelVariantType.Stuff, ModelOutputType.InPlay) : DEFAULT_STUFF_INPLAY_ARGS,
+    (ModelVariantType.Stuff, ModelOutputType.WildPitch) : DEFAULT_STUFF_WILDPITCH_ARGS,
     
     (ModelVariantType.Combined, ModelOutputType.Result) : DEFAULT_COMBINED_RESULT_ARGS,
     (ModelVariantType.Combined, ModelOutputType.SwingResults) : DEFAULT_COMBINED_SWINGRESULTS_ARGS,
     (ModelVariantType.Combined, ModelOutputType.InPlay) : DEFAULT_COMBINED_INPLAY_ARGS,
+    (ModelVariantType.Combined, ModelOutputType.WildPitch) : DEFAULT_COMBINED_WILDPITCH_ARGS,
 }
         
 class PitchModel(nn.Module):
@@ -159,6 +187,8 @@ class PitchModel(nn.Module):
                 output_size = 3
             case ModelOutputType.InPlay:
                 output_size = BUCKET_INPLAY_VALUE.size(0) + 1
+            case ModelOutputType.WildPitch:
+                output_size = 2
         
         self.layers = nn.ModuleList(
             [nn.Linear(input_size, args.block_size)] +
@@ -222,7 +252,7 @@ class PitchModel(nn.Module):
             
             data_prep_path = GetBinaryName(model_id, year_to_use) if binaries_dir is None \
                 else GetBinaryName(model_id, year_to_use, binaries_dir)
-            data_prep = pitch_model_cache.Get(data_prep_path, lambda: DataPrep.Load_From_File(data_prep_path))
+            data_prep = pitch_model_cache.Get(pairing, data_prep_path, lambda: DataPrep.Load_From_File(data_prep_path))
             
             def get_network(run, model_variant_type, model_output_type):
                 model_path = GetModelFilePath(filedir, model_name, year_to_use, run, model_variant_type, model_output_type)

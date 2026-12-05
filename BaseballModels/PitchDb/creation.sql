@@ -18,6 +18,7 @@ CREATE TABLE Output_PitchValueAggregation (
 	"stuffInPlay" REAL NOT NULL,
 
 	"stuffInPlayExpected" REAL NOT NULL,
+	"stuffWildPitch" REAL NOT NULL,
 
 	-- Combined
 	"combinedCalledStrike" REAL NOT NULL,
@@ -30,6 +31,7 @@ CREATE TABLE Output_PitchValueAggregation (
 	"combinedInPlay" REAL NOT NULL,
 
 	"combinedInPlayExpected" REAL NOT NULL,
+	"combinedWildPitch" REAL NOT NULL,
 
 	"stuffRuns" REAL NOT NULL,
 	"combinedRuns" REAL NOT NULL,
@@ -62,23 +64,29 @@ CREATE TABLE ModelTrainingHistory_PitchValue
 	"TestStuffResult" REAL NOT NULL,
 	"TestStuffSwing" REAL NOT NULL,
 	"TestStuffInplay" REAL NOT NULL,
+	"TestStuffWildPitch" REAL NOT NULL,
 	"TestCombinedResult" REAL NOT NULL,
 	"TestCombinedSwing" REAL NOT NULL,
 	"TestCombinedInplay" REAL NOT NULL,
+	"TestCombinedWildPitch" REAL NOT NULL,
 	
 	"ValSeenStuffResult" REAL NOT NULL,
 	"ValSeenStuffSwing" REAL NOT NULL,
 	"ValSeenStuffInplay" REAL NOT NULL,
+	"ValSeenStuffWildPitch" REAL NOT NULL,
 	"ValSeenCombinedResult" REAL NOT NULL,
 	"ValSeenCombinedSwing" REAL NOT NULL,
 	"ValSeenCombinedInplay" REAL NOT NULL,
+	"ValSeenCombinedWildPitch" REAL NOT NULL,
 
 	"ValUnseenStuffResult" REAL NOT NULL,
 	"ValUnseenStuffSwing" REAL NOT NULL,
 	"ValUnseenStuffInplay" REAL NOT NULL,
+	"ValUnseenStuffWildPitch" REAL NOT NULL,
 	"ValUnseenCombinedResult" REAL NOT NULL,
 	"ValUnseenCombinedSwing" REAL NOT NULL,
 	"ValUnseenCombinedInplay" REAL NOT NULL,
+	"ValUnseenCombinedWildPitch" REAL NOT NULL,
 
 	PRIMARY KEY("ModelId", "Year", "ModelRun")
 );

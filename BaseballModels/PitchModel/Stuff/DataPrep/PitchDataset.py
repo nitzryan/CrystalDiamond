@@ -38,9 +38,11 @@ class PitchDataset(torch.utils.data.Dataset):
                 output_type : torch.Tensor,
                 output_swing : torch.Tensor,
                 output_inplay : torch.Tensor,
+                output_wildpitch : torch.Tensor,
                 
                 mask_swing : torch.Tensor,
                 mask_inplay : torch.Tensor,
+                mask_wildpitch : torch.Tensor,
                 
                 current_output_type: ModelOutputType = ModelOutputType.Result,
                 
@@ -60,14 +62,17 @@ class PitchDataset(torch.utils.data.Dataset):
         self.output_type = output_type.to(device=dataset_device, non_blocking=True)
         self.output_swing = output_swing.to(device=dataset_device, non_blocking=True)
         self.output_inplay = output_inplay.to(device=dataset_device, non_blocking=True)
+        self.output_wildpitch = output_wildpitch.to(device=dataset_device, non_blocking=True)
         
         self.mask_swing = mask_swing.to(device=dataset_device, non_blocking=True)
         self.mask_inplay = mask_inplay.to(device=dataset_device, non_blocking=True)
+        self.mask_wildpitch = mask_wildpitch.to(device=dataset_device, non_blocking=True)
         
         self.output_targets = {
             ModelOutputType.Result: self.output_type,
             ModelOutputType.SwingResults: self.output_swing,
             ModelOutputType.InPlay: self.output_inplay,
+            ModelOutputType.WildPitch: self.output_wildpitch,
         }
         
         self.output_masks = {
@@ -78,6 +83,7 @@ class PitchDataset(torch.utils.data.Dataset):
             ),
             ModelOutputType.SwingResults: self.mask_swing,
             ModelOutputType.InPlay: self.mask_inplay,
+            ModelOutputType.WildPitch: self.mask_wildpitch,
         }
         
         self.SetOutputType(current_output_type)
@@ -147,9 +153,11 @@ def _BuildPitchDataset(io_list : list[PitchIO], dataset_device = device) -> Pitc
         torch.tensor([io.output_type   for io in io_list]),
         torch.tensor([io.output_swing  for io in io_list]),
         torch.tensor([io.output_inplay for io in io_list]),
+        torch.tensor([io.output_wildpitch for io in io_list]),
 
         torch.tensor([io.mask_swing  for io in io_list]),
         torch.tensor([io.mask_inplay for io in io_list]),
+        torch.tensor([io.mask_wildpitch for io in io_list]),
 
         dataset_device=dataset_device,
     )

@@ -146,6 +146,13 @@ class DataPrep:
             return torch.bucketize(torch.tensor([pitch.RunValueInPlay]), BUCKET_INPLAY_VALUE), 1
         return 0, 0
     
+    # Get Wild pitch, and if it could have been a wild pitch
+    @staticmethod
+    def GetWildPitchBucket(pitch : DB_PitchData) -> tuple[int, int]:
+        if pitch.IsWildPitchOpportunity:
+            return int(pitch.IsWildPitch), 1
+        return 0, 0
+    
     # Map swung balls to <Whiff, Foul, InPlay>
     @staticmethod
     def GetSwingBucket(pitch : DB_PitchData) -> tuple[int, int]:
@@ -165,6 +172,8 @@ class DataPrep:
             pitch = pitches[i]
             inplay_bucket, inplay_mask = DataPrep.GetInPlayBucket(pitch)
             swing_bucket, swing_mask = DataPrep.GetSwingBucket(pitch)
+            wildpitch_bucket, wildpitch_mask = DataPrep.GetWildPitchBucket(pitch)
+            
             io = PitchIO(
                 pitcher_id=pitch.PitcherId,
                 game_id=pitch.GameId,
@@ -175,8 +184,10 @@ class DataPrep:
                 output_type=DataPrep.GetOutputType(pitch),
                 output_swing=swing_bucket,
                 output_inplay=inplay_bucket,
+                output_wildpitch=wildpitch_bucket,
                 mask_swing=swing_mask,
-                mask_inplay=inplay_mask
+                mask_inplay=inplay_mask,
+                mask_wildpitch=wildpitch_mask,
             )
             
             if not pitch.PitcherId in pitcher_dict:

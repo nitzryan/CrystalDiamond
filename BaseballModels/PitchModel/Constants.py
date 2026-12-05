@@ -27,6 +27,8 @@ PITCH_RESULT_BALL = 4
 PITCH_RESULT_INPLAY = 5
 PITCH_RESULT_HBP = 6
 
+### Initialize with proper rates so that model initialization has correct base rate
+
 INIT_PITCH_RESULT_RATES = {
     PITCH_RESULT_CALLEDSTRIKE: 0.162,
     PITCH_RESULT_SWINGSTRIKE: 0.120,
@@ -35,6 +37,9 @@ INIT_PITCH_RESULT_RATES = {
     PITCH_RESULT_INPLAY: 0.174,
     PITCH_RESULT_HBP: 0.003,
 }
+
+# P(wild pitch | wild pitch opportunity)
+INIT_WILD_PITCH_RATE = 0.006
 
 NUM_TRAINING_VARIANTS = 12
 TRAIN_TEST_RATIO = 3

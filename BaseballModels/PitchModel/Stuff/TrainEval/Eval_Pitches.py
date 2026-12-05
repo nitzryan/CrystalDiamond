@@ -130,6 +130,9 @@ def GetModelYearOutput(
                         inplay_expected = data_prep.ip_bucket_value.to(result.device)
                         inplay_expected_output = (result * inplay_expected).sum(dim=1, keepdim=True)
                         output_list.append(inplay_expected_output.cpu())
+                    elif model_output_type == ModelOutputType.WildPitch:
+                        # Binary, so only store wild pitch, not wild pitch is trivial from that
+                        output_list.append(result[:, 1:].cpu())
                     else:
                         output_list.append(result.cpu())
                     
@@ -231,7 +234,7 @@ def Eval_Pitches(end_year : int):
                         mapping_pitcher_ids), dim=-1).tolist()
                     db_data = [tuple(ids) + tuple(outputs) for ids, outputs in zip(id_rows, output_avg.tolist())]
                             
-                    cursor.executemany(f"INSERT INTO Output_PitchValueAggregation VALUES({model_id},?,?,{model_year},{year},?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,-1000,-1000,NULL,NULL,NULL)", db_data)
+                    cursor.executemany(f"INSERT INTO Output_PitchValueAggregation VALUES({model_id},?,?,{model_year},{year},?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,-1000,-1000,NULL,NULL,NULL)", db_data)
                         
                     # Clear Memory
                     del data

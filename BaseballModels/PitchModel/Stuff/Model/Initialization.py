@@ -5,7 +5,7 @@ from typing import Callable
 import torch
 import torch.nn as nn
 
-from PitchModel.Constants import INIT_PITCH_RESULT_RATES, INIT_INPLAY_BUCKET_RATES
+from PitchModel.Constants import INIT_PITCH_RESULT_RATES, INIT_INPLAY_BUCKET_RATES, INIT_WILD_PITCH_RATE
 from PitchModel.Stuff.DataPrep.DataPrep import DataPrep
 from PitchModel.Stuff.Model.ModelOutputType import ModelOutputType
 
@@ -35,6 +35,13 @@ def GetBaseRates(model_output_type : ModelOutputType) -> torch.Tensor:
                     rates[bucket] += rate
         case ModelOutputType.InPlay:
             rates = torch.tensor(INIT_INPLAY_BUCKET_RATES, dtype=torch.float64)
+        case ModelOutputType.WildPitch:
+            rates = torch.zeros(2, dtype=torch.float64)
+            for is_wild_pitch, rate in ((0, 1.0 - INIT_WILD_PITCH_RATE), (1, INIT_WILD_PITCH_RATE)):
+                bucket, was_opportunity = DataPrep.GetWildPitchBucket(
+                    SimpleNamespace(IsWildPitchOpportunity=1, IsWildPitch=is_wild_pitch))
+                if was_opportunity:
+                    rates[bucket] += rate
     
     return rates / rates.sum()
 

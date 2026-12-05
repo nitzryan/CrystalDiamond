@@ -17,10 +17,12 @@ class PitchIO:
         output_type : int,
         output_swing : int,
         output_inplay : int,
+        output_wildpitch : int,
         
         # Masks for model
         mask_swing : float,
-        mask_inplay : float
+        mask_inplay : float,
+        mask_wildpitch : float,
     ):
         self.game_id = game_id
         self.pitch_num = pitch_num
@@ -33,9 +35,11 @@ class PitchIO:
         self.output_type = output_type
         self.output_swing = output_swing
         self.output_inplay = output_inplay
+        self.output_wildpitch = output_wildpitch
         
         self.mask_swing = mask_swing
         self.mask_inplay = mask_inplay
+        self.mask_wildpitch = mask_wildpitch
         
 @dataclass
 class PitchIOData:

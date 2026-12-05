@@ -83,7 +83,7 @@ def Train_Pitches(num_variants : int, start_year : int, end_year : int):
                 
                 # Log Results
                 cursor = pitch_db.cursor()
-                cursor.execute("INSERT INTO ModelTrainingHistory_PitchValue VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                cursor.execute("INSERT INTO ModelTrainingHistory_PitchValue VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         model_id,
                         year,
