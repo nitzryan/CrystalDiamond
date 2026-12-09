@@ -2656,3 +2656,25 @@ class DB_PitchStatcast:
 
 
 ##############################################################################################
+class DB_ProspectRanking:
+	__slots__ = ('rankingSource','year','rank','mlbId')
+
+	def __init__(self, values : tuple[any]):
+		self.rankingSource = values[0]
+		self.year = values[1]
+		self.rank = values[2]
+		self.mlbId = values[3]
+
+	NUM_ELEMENTS = 4
+
+                            
+	def To_Tuple(self) -> tuple[any]:
+		return (self.rankingSource,self.year,self.rank,self.mlbId)
+                        
+	@staticmethod
+	def Select_From_DB(cursor : 'sqlite3.Cursor', conditional: str, values: tuple) -> list[DB_ProspectRanking]:
+		items = cursor.execute("SELECT * FROM ProspectRanking " + conditional, values).fetchall()
+		return [DB_ProspectRanking(i) for i in items]
+
+
+##############################################################################################

@@ -5,12 +5,17 @@ namespace SitePrep
 {
     internal class Program
     {
-        static void Main(string[] args)
+        static async Task Main(string[] args)
         {
             using SqliteDbContext db = new(Constants.DB_OPTIONS);
 
             int year = db.Model_HitterStats.Select(f => f.Year).Max();
             int month = db.Model_HitterStats.Where(f => f.Year == year).Select(f => f.Month).Max();
+
+            await ProspectModelValidation.GetPipelineRankings.Get(year - 1);
+            ProspectModelValidation.ComparePublicRankings.PlotRankVsWar();
+
+            return;
 
             GeneratePlayerPositions.Update();
             GeneratePredictions.Update();

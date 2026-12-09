@@ -65,6 +65,8 @@ type_overrides = [
     
     TypeOverride("GameEvent", "Category", "DbEnums.RunValueCategory"),
     TypeOverride("PitchValueLedger", "Category", "DbEnums.RunValueCategory"),
+    
+    TypeOverride("ProspectRanking", "RankingSource", "Db.DbEnums.RankingSourceType"),
                 ]
 
 boolean_types = [

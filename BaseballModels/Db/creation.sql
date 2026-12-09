@@ -1513,3 +1513,13 @@ CREATE TABLE DraftPickValues
 
 	PRIMARY KEY("Pick")
 );
+
+CREATE TABLE "ProspectRanking" (
+    "rankingSource" INTEGER NOT NULL,
+    "year" INTEGER NOT NULL,
+    "rank" INTEGER NOT NULL,
+    "mlbId" INTEGER NOT NULL,
+	
+    PRIMARY KEY("rankingSource", "year", "rank"),
+    UNIQUE("rankingSource", "year", "mlbId")
+);

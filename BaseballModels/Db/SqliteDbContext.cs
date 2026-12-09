@@ -85,6 +85,7 @@ namespace Db
 		public DbSet<GameEvent> GameEvent {get; set;}
 		public DbSet<PitchNonStatcast> PitchNonStatcast {get; set;}
 		public DbSet<PitchStatcast> PitchStatcast {get; set;}
+		public DbSet<ProspectRanking> ProspectRanking {get; set;}
 
 		public SqliteDbContext(DbContextOptions<SqliteDbContext> options) : base(options) { }
 
@@ -171,6 +172,7 @@ namespace Db
 			modelBuilder.Entity<GameEvent>().HasKey(f => new {f.GameId,f.EventNum});
 			modelBuilder.Entity<PitchNonStatcast>().HasKey(f => new {f.GameId,f.PitchId});
 			modelBuilder.Entity<PitchStatcast>().HasKey(f => new {f.GameId,f.PitchId});
+			modelBuilder.Entity<ProspectRanking>().HasKey(f => new {f.RankingSource,f.Year,f.Rank});
 		}
 	}
 }

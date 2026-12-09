@@ -358,5 +358,10 @@ namespace Db
             Restricted = 12,
             Loan = 13,
         }
+
+        public enum RankingSourceType
+        {
+            MlbPipeline = 1,
+        }
     }
 }
