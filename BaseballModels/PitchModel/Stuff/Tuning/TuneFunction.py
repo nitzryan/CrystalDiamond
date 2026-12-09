@@ -11,7 +11,7 @@ from typing import Callable, Iterable
 from PitchModel.Stuff.Model.PitchModel import PitchModelArgs, PitchModel, DEFAULT_ARGS_MAP
 from PitchModel.Stuff.DataPrep.DataPrep import DataPrep
 from PitchModel.Stuff.DataPrep.PitchIO import PitchIOData
-from PitchModel.Stuff.DataPrep.PrepMap import PrepMapConfig, SpinAxisEncoding, ZoneHeightEncoding, STANDARD_PREP_MAP_CONFIG
+from PitchModel.Stuff.DataPrep.PrepMap import PrepMapConfig, SpinAxisEncoding, ZoneHeightEncoding, AttackAngleEncoding, STANDARD_PREP_MAP_CONFIG
 from PitchModel.Stuff.Tuning.TuningData import TuningData
 from PitchModel.Stuff.Model.ModelOutputType import ModelVariantType, ModelOutputType
 from PitchModel.Stuff.DataPrep.PitchDataset import CreateTestTrainDatasets
@@ -28,8 +28,9 @@ class TuneGroup(Enum):
     SpinAxis = 3
     ZoneHeight = 4  # Combined only
     PcaDrop = 5
+    AttackAngle = 6
 
-PREP_MAP_GROUPS = (TuneGroup.SpinAxis, TuneGroup.ZoneHeight, TuneGroup.PcaDrop)
+PREP_MAP_GROUPS = (TuneGroup.SpinAxis, TuneGroup.ZoneHeight, TuneGroup.PcaDrop, TuneGroup.AttackAngle)
 
 @dataclass(frozen=True)
 class _FloatParameter:
@@ -77,6 +78,9 @@ _SEARCH_SPACE : dict[TuneGroup, dict[str, _FloatParameter | _IntParameter | _Cat
     },
     TuneGroup.PcaDrop: {
         "pca_drop": _IntParameter(0, 1), # Lowest-variance PCA components thrown away for the variant being tuned
+    },
+    TuneGroup.AttackAngle: {
+        "attack_angle": _CategoricalParameter(tuple(e.value for e in AttackAngleEncoding)),
     },
 }
 

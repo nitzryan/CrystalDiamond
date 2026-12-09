@@ -58,16 +58,24 @@ class ZoneHeightEncoding(Enum):
     Relative = "Relative"   # (PlateZ - ZoneBot) / (ZoneTop - ZoneBot) only
     Both = "Both"           # ZoneTop, ZoneBot, and the relative height
     
+class AttackAngleEncoding(Enum):
+    Raw = "Raw"             # VAA, HAA
+    Relative = "Relative"   # VAA/HAA above location average
+    Both = "Both"           # Actual and above location average
+    Blank = "Blank"         # No attack angles
+    
 @dataclass(frozen=True)
 class PrepMapConfig:
     spin_axis : SpinAxisEncoding = SpinAxisEncoding.CosSin
     zone_height : ZoneHeightEncoding = ZoneHeightEncoding.Both   # Combined only, stuff has no location data
+    attack_angle : AttackAngleEncoding = AttackAngleEncoding.Raw
     stuff_pca_drop : int = 0
     combined_pca_drop : int = 0
     
     def Describe(self) -> str:
         return (f"SpinAxis={self.spin_axis.value}, ZoneHeight={self.zone_height.value}, "
-                f"StuffPcaDrop={self.stuff_pca_drop}, CombinedPcaDrop={self.combined_pca_drop}")
+                f"StuffPcaDrop={self.stuff_pca_drop}, CombinedPcaDrop={self.combined_pca_drop}, "
+                f"AttackAngle={self.attack_angle}")
 
 # Matches the original hand-written maps, used by the trained models
 STANDARD_PREP_MAP_CONFIG = PrepMapConfig()
@@ -103,11 +111,24 @@ _SEGMENTS_SPIN_AXIS : dict[SpinAxisEncoding, _Segment] = {
         lambda p : [math.cos(math.radians(p.SpinAxis)), math.sin(math.radians(p.SpinAxis))]),
 }
 
+_SEGMENTS_ATTACK_ANGLE : dict[AttackAngleEncoding, _Segment] = {
+    AttackAngleEncoding.Raw: (
+        ("VAA", "HAA"),
+        lambda p : [p.Vaa, p.Haa]),
+    AttackAngleEncoding.Relative: (
+        ("VAAAA", "HAAAA",),
+        lambda p : [p.VaaAboveAverage, p.HaaAboveAverage]),
+    AttackAngleEncoding.Both: (
+        ("VAA", "HAA", "VAAAA", "HAAAA"),
+        lambda p : [p.Vaa, p.Haa, p.VaaAboveAverage, p.HaaAboveAverage]),
+    AttackAngleEncoding.Blank: (
+            (),
+            lambda p : []),
+}
+
 _SEGMENT_SITUATION : _Segment = (
-    ("HaaAboveAverage", "VaaAboveAverage", "PitchClass", "CountBalls", "CountStrike", "HitIsR", "PitIsR"),
+    ("PitchClass", "CountBalls", "CountStrike", "HitIsR", "PitIsR"),
     lambda p : [
-        p.HaaAboveAverage,
-        p.VaaAboveAverage,
         p.PitchClass,
         p.CountBalls,
         p.CountStrike,
@@ -144,8 +165,8 @@ def _ComposeSegments(segments : list[_Segment]) -> tuple[Callable[[DB_PitchData]
     return map_pitch, names
 
 def CreatePrepMap(config : PrepMapConfig) -> Prep_Map:
-    stuff_segments = [_SEGMENT_MOVEMENT, _SEGMENTS_SPIN_AXIS[config.spin_axis], _SEGMENT_SITUATION]
-    combined_segments = stuff_segments + [_SEGMENT_LOCATION, _SEGMENTS_ZONE_HEIGHT[config.zone_height]]
+    stuff_segments = [_SEGMENT_MOVEMENT, _SEGMENTS_SPIN_AXIS[config.spin_axis], _SEGMENTS_ATTACK_ANGLE[AttackAngleEncoding.Relative], _SEGMENT_SITUATION]
+    combined_segments = stuff_segments + [_SEGMENT_LOCATION, _SEGMENTS_ZONE_HEIGHT[config.zone_height], _SEGMENTS_ATTACK_ANGLE[config.attack_angle]]
     
     stuff_map, stuff_names = _ComposeSegments(stuff_segments)
     combined_map, combined_names = _ComposeSegments(combined_segments)
