@@ -81,7 +81,7 @@ def GraphTimestepBSS(
 def GraphTimestepDecomposition(
     result : TimestepBrierResult, title : str = "", show : bool = True
 ) -> Figure:
-    ts = result['timesteps']
+    ts = result.timesteps
     fig, ax1 = plt.subplots()
     ax1.plot(ts, result.bs_model,    color='black')
     ax1.plot(ts, result.uncertainty, color='green')

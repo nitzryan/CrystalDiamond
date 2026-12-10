@@ -57,7 +57,7 @@ def GetLossesPro(
   # Track per-class WAR prediction/actual counts over valid timesteps
   with torch.no_grad():
     war_predicted_counts, war_actual_counts = GetWarClassCounts(output_war, target_war, mask_labels)
-    brier_per_class_sum, brier_count = Brier_Score(output_war, target_war, mask_labels)
+    brier_per_class_sum, brier_count = Brier_Score(torch.softmax(output_war, dim=-1), target_war, mask_labels)
   
   # Get losses
   loss_war = Classification_Loss(output_war, target_war, mask_labels)

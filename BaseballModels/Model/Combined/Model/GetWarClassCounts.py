@@ -14,7 +14,7 @@ def GetWarClassCounts(
     num_classes = probs.shape[2]
     
     # Predicted: sum softmax probabilities over valid timesteps (soft counts)
-    predicted_sum = probs[ts_mask].sum(dim=0).cpu()
+    predicted_sum = torch.softmax(probs[ts_mask], dim=-1).sum(dim=0).cpu()
     
     # Actual: hard count per class over valid timesteps
     actual_classes = target_war.unsqueeze(1).expand(-1, num_timesteps)

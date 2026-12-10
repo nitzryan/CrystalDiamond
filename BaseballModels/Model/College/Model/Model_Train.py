@@ -49,7 +49,7 @@ def GetLossesCollege(
     
     with torch.no_grad():
         war_predicted_counts, war_actual_counts = GetWarClassCounts(output_war, target_war, mask_length)
-        brier_per_class_sum, brier_count = Brier_Score(output_war, target_war, mask_length)
+        brier_per_class_sum, brier_count = Brier_Score(torch.softmax(output_war, dim=-1), target_war, mask_length)
     
     loss_draft = Classification_Loss(output_draft, target_draft, mask_length)
     loss_war = Classification_Loss(output_war, target_war, mask_length)
