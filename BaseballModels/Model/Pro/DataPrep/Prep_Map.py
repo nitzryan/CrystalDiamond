@@ -177,3 +177,81 @@ def MakeMeanRevertPrepMap(cutoff: float = 50.0) -> Prep_Map:
         pit_size=9,
         pitfirst_size=1,
     )
+
+##############################################################################################
+# Configurable prep map, used to test how changing the inputs affects the loss
+from dataclasses import dataclass
+from enum import Enum
+
+class BioEncoding(Enum):
+    Full = "Full"               # Signing age, log draft pick, log signing rank, prospect type
+    NoSignRank = "NoSignRank"   # Full without the signing rank, which mostly duplicates the draft pick
+    AgeOnly = "AgeOnly"         # Signing age only (statsonly_prep_map)
+
+@dataclass(frozen=True)
+class PrepMapConfig:
+    bio : BioEncoding = BioEncoding.Full
+    mean_revert_cutoff : int = 0    # PA/BF cutoff passed to MakeMeanRevertPrepMap, 0 is no reversion
+    off_pca_drop : int = 0          # Lowest-variance PCA components thrown away, hitters
+    def_pca_drop : int = 1
+    pit_pca_drop : int = 0          # Pitchers
+    mlb_hit_value_pca_drop : int = 2
+    
+    def Describe(self) -> str:
+        return (f"Bio={self.bio.value}, MeanRevert={self.mean_revert_cutoff}, "
+                f"OffPcaDrop={self.off_pca_drop}, DefPcaDrop={self.def_pca_drop}, PitPcaDrop={self.pit_pca_drop}, "
+                f"MlbHitValuePcaDrop={self.mlb_hit_value_pca_drop}")
+
+# Matches base_prep_map, used by the trained models
+STANDARD_PREP_MAP_CONFIG = PrepMapConfig()
+
+_BIO_MAPS : dict[BioEncoding, tuple[Callable[[DB_Model_Players], list[float]], int]] = {
+    BioEncoding.Full: (base_prep_map.map_bio, 4),
+    BioEncoding.NoSignRank: (lambda p : [p.ageAtSigningYear, math.log10(p.draftPick), p.prospectType], 3),
+    BioEncoding.AgeOnly: (statsonly_prep_map.map_bio, 1),
+}
+
+# Number of values each map returns, before any PCA components are dropped
+_OFF_FEATURES = 14
+_DEF_FEATURES = 9
+_PIT_FEATURES = 9
+_MLB_HIT_VALUE_FEATURES = 6
+
+def _KeptComponents(label : str, features : int, drop : int) -> int:
+    if not 0 <= drop < features:
+        raise ValueError(f"{label} pca drop must be in [0, {features - 1}] for {features} features, got {drop}")
+    return features - drop
+
+def CreatePrepMap(config : PrepMapConfig) -> Prep_Map:
+    # Anything not in the config is shared with base_prep_map
+    source = base_prep_map if config.mean_revert_cutoff == 0 else MakeMeanRevertPrepMap(config.mean_revert_cutoff)
+    map_bio, bio_size = _BIO_MAPS[config.bio]
+    
+    return Prep_Map(
+        map_bio=map_bio,
+        map_off=source.map_off,
+        map_bsr=base_prep_map.map_bsr,
+        map_def=base_prep_map.map_def,
+        map_hitterpt=base_prep_map.map_hitterpt,
+        map_pitcherpt=base_prep_map.map_pitcherpt,
+        map_hitterlvl=base_prep_map.map_hitterlvl,
+        map_pitcherlvl=base_prep_map.map_pitcherlvl,
+        map_pit=source.map_pit,
+        map_pit_first=base_prep_map.map_pit_first,
+        map_hit_first=base_prep_map.map_hit_first,
+        map_mlb_hit_value=base_prep_map.map_mlb_hit_value,
+        map_mlb_pit_value=base_prep_map.map_mlb_pit_value,
+        mlb_hit_value_size=_KeptComponents("mlb_hit_value", _MLB_HIT_VALUE_FEATURES, config.mlb_hit_value_pca_drop),
+        mlb_pit_value_size=base_prep_map.mlb_pit_value_size,
+        bio_size=bio_size,
+        hitterlvl_size=base_prep_map.hitterlvl_size,
+        hitterpt_size=base_prep_map.hitterpt_size,
+        off_size=_KeptComponents("off", _OFF_FEATURES, config.off_pca_drop),
+        bsr_size=base_prep_map.bsr_size,
+        def_size=_KeptComponents("def", _DEF_FEATURES, config.def_pca_drop),
+        hitfirst_size=base_prep_map.hitfirst_size,
+        pitcherlvl_size=base_prep_map.pitcherlvl_size,
+        pitcherpt_size=base_prep_map.pitcherpt_size,
+        pit_size=_KeptComponents("pit", _PIT_FEATURES, config.pit_pca_drop),
+        pitfirst_size=base_prep_map.pitfirst_size,
+    )

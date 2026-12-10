@@ -1,5 +1,6 @@
 import itertools
 import math
+import warnings
 import optuna
 import pandas as pd
 
@@ -85,22 +86,43 @@ def RunPrepMapEvaluation(
     trial.set_user_attr("fold_losses", fold_losses)
     return sum(fold_losses)
 
+def _HolmAdjust(p_values : list[float]) -> list[float]:
+    """Holm-Bonferroni adjusted p-values, controls the chance of any false positive across all comparisons"""
+    order = sorted(range(len(p_values)), key=lambda i: p_values[i])
+    adjusted = [0.0] * len(p_values)
+    running_max = 0.0
+    for rank, i in enumerate(order):
+        running_max = max(running_max, (len(p_values) - rank) * p_values[i])
+        adjusted[i] = min(running_max, 1.0)
+    return adjusted
+
 def SummarizePrepMapStudy(
         study : optuna.Study,
         groups : list[TuneGroup],
-        base_prep_config : PrepMapConfig | None = None) -> pd.DataFrame:
+        base_prep_config : PrepMapConfig | None = None,
+        alpha : float = 0.01) -> pd.DataFrame:
     """
     One row per combination, best first. Losses are per fold (trial value / number of folds).
-    delta_vs_base is the paired per-fold difference from base_prep_config (the standard PrepMap by default,
-    negative is better), folds_better is how many of those folds improved on it.
+    
+    Each combination is compared to base_prep_config (the standard PrepMap by default) with loss = fold + config + noise,
+    since a fold's test set shifts the loss of every config the same way. The noise std is pooled across every
+    (combination, fold) cell, as all trials share the same model and training noise.
+        delta_vs_base       Fold-adjusted difference in loss from the base, negative is better
+        delta_noise_stds    delta_vs_base in units of the noise std of a single trial's fold loss
+        t_stat              delta_vs_base in standard errors, how far from the base relative to the measurement precision
+        p_value             Two-sided, for this combination alone
+        p_adjusted          Holm-Bonferroni across every combination compared to the base, to not reward running many
+        verdict             Better/Worse if p_adjusted < alpha, Inconclusive otherwise
     """
+    from scipy import stats # type: ignore
+    
     names = GetTunedParameterNames(groups)
     base_name = (base_prep_config if base_prep_config is not None else STANDARD_PREP_MAP_CONFIG).Describe()
-    
+
     # Fold losses of every complete trial, grouped by combination
     folds_by_key : dict[tuple, list[list[float]]] = {}
     attrs_by_key : dict[tuple, dict] = {}
-    base_trials : list[list[float]] = []
+    base_key : tuple | None = None
     for t in study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.COMPLETE,)):
         fold_losses = t.user_attrs.get("fold_losses")
         if fold_losses is None or not all(math.isfinite(x) for x in fold_losses):
@@ -109,13 +131,40 @@ def SummarizePrepMapStudy(
         folds_by_key.setdefault(key, []).append(fold_losses)
         attrs_by_key[key] = t.user_attrs
         if t.user_attrs["prep_map"] == base_name:
-            base_trials.append(fold_losses)
+            base_key = key
     
-    def mean_folds(trials : list[list[float]]) -> list[float]:
-        return [sum(fold) / len(fold) for fold in zip(*trials)]
+    if len(folds_by_key) == 0:
+        return pd.DataFrame(columns=names)
+    if base_key is None:
+        warnings.warn(f"No complete trial uses the base PrepMap ({base_name}), so nothing is compared to it")
     
-    base_folds = mean_folds(base_trials) if len(base_trials) > 0 else None
+    # Losses by fold for each combination: cells[key][fold] = losses of that fold over the trials
+    num_folds = min(len(folds) for trials in folds_by_key.values() for folds in trials)
+    cells = {key: [[folds[f] for folds in trials] for f in range(num_folds)] for key, trials in folds_by_key.items()}
     
+    # Pooled within-cell variance
+    sum_squares = 0.0
+    noise_df = 0
+    for fold_cells in cells.values():
+        for losses in fold_cells:
+            mean = sum(losses) / len(losses)
+            sum_squares += sum((x - mean) ** 2 for x in losses)
+            noise_df += len(losses) - 1
+    noise_std = math.sqrt(sum_squares / noise_df) if noise_df > 0 else float("nan")
+    
+    def compare_to_base(key : tuple) -> tuple[float, float, float]:
+        """delta, standard error, p-value"""
+        # Per-fold difference of means, weighted by the information in each fold
+        weights = []
+        deltas = []
+        for config_losses, base_losses in zip(cells[key], cells[base_key]):
+            weights.append(1 / (1 / len(config_losses) + 1 / len(base_losses)))
+            deltas.append(sum(config_losses) / len(config_losses) - sum(base_losses) / len(base_losses))
+        delta = sum(w * d for w, d in zip(weights, deltas)) / sum(weights)
+        std_error = noise_std / math.sqrt(sum(weights))
+        p_value = 2 * stats.t.sf(abs(delta / std_error), noise_df)
+        return delta, std_error, p_value
+
     rows = []
     for key, trials in folds_by_key.items():
         trial_means = [sum(folds) / len(folds) for folds in trials]
@@ -125,12 +174,23 @@ def SummarizePrepMapStudy(
         row["trial_std"] = pd.Series(trial_means).std()
         row["input_size"] = attrs_by_key[key]["input_size"]
         row["pca_variance_kept"] = attrs_by_key[key]["pca_variance_kept"]
-        if base_folds is not None:
-            deltas = [c - b for c, b in zip(mean_folds(trials), base_folds)]
-            row["delta_vs_base"] = sum(deltas) / len(deltas)
-            row["folds_better"] = f"{sum(d < 0 for d in deltas)}/{len(deltas)}"
+        if base_key is not None and noise_df > 0:
+            if key == base_key:
+                row.update(delta_vs_base=0.0, delta_noise_stds=0.0, t_stat=0.0, p_value=float("nan"))
+            else:
+                delta, std_error, p_value = compare_to_base(key)
+                row.update(delta_vs_base=delta, delta_noise_stds=delta / noise_std, t_stat=delta / std_error, p_value=p_value)
         rows.append(row)
     
-    if len(rows) == 0:
-        return pd.DataFrame(columns=names)
-    return pd.DataFrame(rows).sort_values("mean_loss").reset_index(drop=True)
+    summary = pd.DataFrame(rows)
+    if "p_value" in summary.columns:
+        tested = summary["p_value"].notna()
+        summary["p_adjusted"] = float("nan")
+        summary.loc[tested, "p_adjusted"] = _HolmAdjust(summary.loc[tested, "p_value"].tolist())
+        summary["verdict"] = "Inconclusive"
+        significant = summary["p_adjusted"] < alpha
+        summary.loc[significant & (summary["delta_vs_base"] < 0), "verdict"] = "Better"
+        summary.loc[significant & (summary["delta_vs_base"] > 0), "verdict"] = "Worse"
+        summary.loc[~tested, "verdict"] = "Base"
+    
+    return summary.sort_values("mean_loss").reset_index(drop=True)

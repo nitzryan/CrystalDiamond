@@ -40,6 +40,19 @@ class Combined_Data_Prep:
                dill.dump(self, file)
         
     @staticmethod
+    def BuildFromProAndCollege(pro_data_prep : Data_Prep, college_data_prep : College_Data_Prep) -> 'Combined_Data_Prep':
+        """Combines already built data preps, so one side can be reused while the other changes"""
+        data_prep = Combined_Data_Prep.__new__(Combined_Data_Prep)
+        data_prep.pro_data_prep = pro_data_prep
+        data_prep.college_data_prep = college_data_prep
+        return data_prep
+
+    @staticmethod
+    def GetIOConditions(is_hitter : bool, is_training : bool) -> str:
+        player_type = "IsHitter=1" if is_hitter else "IsPitcher=1"
+        return f"WHERE IsEligible=1 AND {player_type}" if is_training else f"WHERE {player_type}"
+
+    @staticmethod
     def Load_From_File(filename : str) -> 'Combined_Data_Prep':
         with open(filename, 'rb') as file:
             return dill.load(file)
@@ -105,7 +118,7 @@ class Combined_Data_Prep:
         )
         
     def Generate_IO_Hitters(self, is_training : bool) -> list[Combined_IO]:
-        conditions = "WHERE IsEligible=1 AND IsHitter=1" if is_training else "WHERE IsHitter=1"
+        conditions = Combined_Data_Prep.GetIOConditions(is_hitter=True, is_training=is_training)
         
         pro_io = self.pro_data_prep.Generate_IO_Hitters(conditions, (), is_training)
         college_io = self.college_data_prep.Generate_IO_Hitters(conditions, (), is_training)
@@ -197,7 +210,7 @@ class Combined_Data_Prep:
         return io
        
     def Generate_IO_Pitchers(self, is_training : bool) -> list[Combined_IO]:
-        conditions = "WHERE IsEligible=1 AND IsPitcher=1" if is_training else "WHERE IsPitcher=1"
+        conditions = Combined_Data_Prep.GetIOConditions(is_hitter=False, is_training=is_training)
         
         pro_io = self.pro_data_prep.Generate_IO_Pitchers(conditions, (), is_training)
         college_io = self.college_data_prep.Generate_IO_Pitchers(conditions, (), is_training)
