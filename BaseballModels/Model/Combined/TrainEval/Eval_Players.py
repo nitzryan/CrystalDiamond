@@ -12,6 +12,7 @@ from Model.Pro.Model.Player_Model import Recurrent_Model as ProModel
 from Model.College.Model.College_Model import RNN_Model as ColModel
 from Model.Constants import *
 from Model.Utilities import GetModelMaps
+from Model.Combined.Utilities.WarBucketValues import GetWarBucketAverages, WarExpectedValue
 from Model.EvalStats import getOutputHitterStats, getOutputPitcherStats
 from Model.ModelDBTypes import *
 
@@ -68,8 +69,6 @@ def Eval_Players(eval_update : bool, is_hitter : bool, train_only : bool):
         college_table = "Output_College_Hitter" if is_hitter else "Output_College_Pitcher"
         mlbwar_avg_table = "SingleYearHitterBucketAverages" if is_hitter else "SingleYearPitcherBucketAverages"
         mlbwar_slot_classes = MLB_WAR_HEAD_CLASSES_HITTER if is_hitter else MLB_WAR_HEAD_CLASSES_PITCHER
-        war_col = "warHitter" if is_hitter else "warPitcher"
-        eligible_col = "IsHitter" if is_hitter else "IsPitcher"
         pt_means_attr = f"__{player_type}lvlpt_means"
         pt_devs_attr = f"__{player_type}lvlpt_devs"
         stat_means_attr = f"__{player_type}lvlstat_means"
@@ -114,12 +113,7 @@ def Eval_Players(eval_update : bool, is_hitter : bool, train_only : bool):
         model_list = cursor.execute("SELECT modelName, id FROM ModelId ORDER BY id ASC").fetchall()
         
         # Get average WAR in each bucket
-        base_db = db.cursor()
-        war_bucket_averages = [0]
-        for i in range(1, len(TOTAL_WAR_BUCKETS)):
-            bucket_min = TOTAL_WAR_BUCKETS[i - 1].item()
-            bucket_max = min(TOTAL_WAR_BUCKETS[i].item(), 100)
-            war_bucket_averages.append(base_db.execute(f"SELECT AVG({war_col}) FROM Model_Players WHERE IsEligible=1 AND {eligible_col}=1 AND {war_col}>{bucket_min} AND {war_col}<={bucket_max}").fetchone()[0])
+        war_bucket_averages = GetWarBucketAverages(is_hitter)
         if not eval_update:
             cursor.execute(f"DELETE FROM WarBucketAverages WHERE isHitter={is_hitter_int}")
             cursor.execute("INSERT INTO WarBucketAverages VALUES (?,?,?,?,?,?,?)", 
@@ -232,9 +226,7 @@ def Eval_Players(eval_update : bool, is_hitter : bool, train_only : bool):
                     for i in range(len(DRAFT_MEANS)):
                         draftMean[:,:] += col_output_draft[:,:,i] * DRAFT_MEANS[i]
                         
-                    warMean = torch.zeros(size=(col_output_war.size(0), col_output_war.size(1))).to(device)
-                    for i in range(1, len(war_bucket_averages)):
-                        warMean[:,:] += col_output_war[:,:,i] * war_bucket_averages[i]
+                    warMean = WarExpectedValue(col_output_war, war_bucket_averages)
                         
                     # Format DB Tensor
                     col_dtes = dataset.col_dates.to(device)[batch_indices][col_mask_valid,:col_output_draft.shape[1]]
@@ -294,9 +286,7 @@ def Eval_Players(eval_update : bool, is_hitter : bool, train_only : bool):
                     is_hitter_int_tensor = torch.zeros(size=(mlbIds.shape[0], mlbIds.shape[1], 1), dtype=torch.long).to(device)
                     is_hitter_int_tensor[:,:,0] = is_hitter_int
                     pro_output_war = F.softmax(pro_output_war, dim=2) 
-                    pro_war = torch.zeros(size=(pro_output_war.size(0), pro_output_war.size(1))).to(device)
-                    for i in range(1, len(war_bucket_averages)):
-                        pro_war[:,:] += pro_output_war[:,:,i] * war_bucket_averages[i]
+                    pro_war = WarExpectedValue(pro_output_war, war_bucket_averages)
                     
                     opw = torch.cat((mask.unsqueeze(-1), mlbIds, model_ids, is_hitter_int_tensor, dates, pro_output_war, pro_war.unsqueeze(-1)), dim=2)
                     db_data = torch.nn.utils.rnn.unpad_sequence(opw, pro_length, batch_first=True)

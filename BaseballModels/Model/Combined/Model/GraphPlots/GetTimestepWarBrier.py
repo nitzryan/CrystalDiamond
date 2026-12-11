@@ -4,7 +4,7 @@ import torch.nn.functional as F
 from Model.Pro.Model.Player_Model import Recurrent_Model as Pro_Model
 from Model.College.Model.College_Model import RNN_Model as Col_Model
 from Model.Combined.DataPrep.Player_Dataset import Combined_Player_Dataset
-from Model.Combined.Model.GetTimestepWarLoss import IterWarOutputs
+from Model.Combined.Model.GraphPlots.GetTimestepWarLoss import IterWarOutputs
 from Model.Combined.Utilities.Types import *
 from Model.Constants import device
 
@@ -25,7 +25,7 @@ def GetTimestepWarBrier(
     stats : list[torch.Tensor] = None
     num_players_total : int = 0
 
-    for output_war, target_war, mask_labels, num_valid in \
+    for output_war, target_war, mask_labels, num_valid, _, _ in \
             IterWarOutputs(pro_network, col_network, dataset, is_hitter, batch_size):
         war_probs = F.softmax(output_war, dim=-1)
         batch_stats = GetTimestepBrierStats(war_probs, target_war, mask_labels, num_bins)

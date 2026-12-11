@@ -9,7 +9,6 @@ from Model.College.Model.College_Model import RNN_Model as Col_Model
 from Model.Combined.DataPrep.Player_Dataset import Combined_Player_Dataset
 from Model.Combined.Model.RunEpoch import RunEpoch
 from Model.Combined.Model.BuildPlots import BuildPlots
-from Model.Combined.Model.GetPlayerClassDistribution import GetPlayerClassDistribution
 import torch
 
 from Model.Combined.Utilities.Types import *

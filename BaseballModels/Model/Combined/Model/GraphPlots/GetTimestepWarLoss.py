@@ -47,7 +47,8 @@ def IterWarOutputs(
             target_war = pro_targets[0][mask_valid].to(device, non_blocking=True)
             mask_labels = pro_masks[0][mask_valid].to(device, non_blocking=True)
 
-            yield output_war, target_war, mask_labels, int(mask_valid.sum().item())
+            mlb_ids = dataset.pro_dates[batch_indices][mask_valid, 0, 0]
+            yield output_war, target_war, mask_labels, int(mask_valid.sum().item()), player_demo, mlb_ids
 
 def GetTimestepWarLoss(
     pro_network : Pro_Model,
@@ -65,7 +66,7 @@ def GetTimestepWarLoss(
     ts_count_total : torch.Tensor = None
     num_players_total : int = 0
 
-    for output_war, target_war, mask_labels, num_valid in \
+    for output_war, target_war, mask_labels, num_valid, _, _ in \
         IterWarOutputs(pro_network, col_network, dataset, is_hitter, batch_size):
 
         batch_loss_sum, batch_count = GetTimestepWarLossFromOutput(
