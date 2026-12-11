@@ -20,6 +20,8 @@ model_db = sqlite3.connect(__MODEL_DB_PATH)
 experimental_db = sqlite3.connect(__EXP_DB_PATH)
 
 NUM_MODEL_VARIANTS = 12
+TRAIN_TEST_RATIO = 3
+assert NUM_MODEL_VARIANTS % (TRAIN_TEST_RATIO + 1) == 0
 
 DTYPE = torch.float32
 DTYPE_NUMPY = np.float32

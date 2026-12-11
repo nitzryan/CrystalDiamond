@@ -1,6 +1,7 @@
 import torch
 from Model.Combined.DataPrep.Data_Prep import Combined_IO
-from Model.Constants import TOTAL_WAR_BUCKETS, NUM_MODEL_VARIANTS
+from Model.Combined.DataPrep.FoldGeneration import _test_groups
+from Model.Constants import TOTAL_WAR_BUCKETS, NUM_MODEL_VARIANTS, TRAIN_TEST_RATIO
 
 class Combined_Player_Dataset(torch.utils.data.Dataset):
     def __init__(self,
@@ -182,10 +183,9 @@ def split_sublist(
 ) -> tuple[list, list]:
     train = []
     test = []
-    N = N + 1
+    test_groups = _test_groups(N, M, C)
     for i, item in enumerate(sublist):
-        g = i % M
-        if (g % N) == (C % N):
+        if (i % M) in test_groups:
             test.append(item)
         else:
             train.append(item)
@@ -197,7 +197,7 @@ def Create_Test_Train_Datasets(
     is_hitter : bool, 
     device = 'cuda',
     eval_mode : bool = False,
-    train_test_ratio : int = 3,
+    train_test_ratio : int = TRAIN_TEST_RATIO,
     total_training_runs : int = NUM_MODEL_VARIANTS,
     train_idx : int = 0) -> tuple[Combined_Player_Dataset, Combined_Player_Dataset | None]:
     
@@ -230,10 +230,8 @@ def Create_Test_Train_Datasets(
                 output_class : int = player.college_io.output_war.item() if player.college_io.player is not None else player.pro_io.output[0].item()
                 player_buckets_list[output_class].append(player)
                
-        if total_training_runs % (train_test_ratio + 1) != 0:
-            raise ValueError("M must be divisible by N")
         if not (0 <= train_idx < total_training_runs):
-            raise ValueError("C must satisfy 0 <= C < M")
+            raise ValueError(f"train_idx ({train_idx}) must be in [0, {total_training_runs})")
                 
         for sublist in player_buckets_list:
             train_part, test_part = split_sublist(sublist, train_test_ratio, total_training_runs, train_idx)

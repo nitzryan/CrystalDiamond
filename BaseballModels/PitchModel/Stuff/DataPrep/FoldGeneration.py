@@ -6,10 +6,12 @@ def _check_fold_parameters(N : int, M : int) -> int:
     return M // (N + 1)
 
 def _test_group_offsets(num_groups : int, groups_per_test : int) -> tuple[int, ...]:
-    def search(chosen : tuple[int, ...], used : frozenset[int]) -> tuple[int, ...] | None:
+    def search(chosen : tuple[int, ...], used : frozenset[int], tiled : bool) -> tuple[int, ...] | None:
         if len(chosen) == groups_per_test:
             return chosen
         for d in range(chosen[-1] + 1, num_groups):
+            if tiled and any(d % groups_per_test == c % groups_per_test for c in chosen):
+                continue
             new_diffs : set[int] = set()
             valid = True
             for c in chosen:
@@ -21,12 +23,16 @@ def _test_group_offsets(num_groups : int, groups_per_test : int) -> tuple[int, .
                     break
                 new_diffs.update((forward, backward))
             if valid:
-                result = search(chosen + (d,), used | new_diffs)
+                result = search(chosen + (d,), used | new_diffs, tiled)
                 if result is not None:
                     return result
         return None
     
-    offsets = search((0,), frozenset())
+    # Offsets that are all different mod groups_per_test let runs 0, groups_per_test, 2 * groups_per_test, ...
+    # test every group exactly once, which is the most disjoint runs possible. Not every size has such a design
+    offsets = search((0,), frozenset(), tiled=True)
+    if offsets is None:
+        offsets = search((0,), frozenset(), tiled=False)
     if offsets is None:
         raise ValueError(f"No fold design exists with {num_groups} groups and {groups_per_test} groups per test set "
                          f"where no two groups are tested together twice")
@@ -43,7 +49,9 @@ def GetDisjointTrainIndices(
     """Run indices whose test sets share no pitcher group (e.g. for cross-validation averaging)."""
     chosen : list[int] = []
     used : set[int] = set()
-    for c in range(total_training_runs):
+    # Multiples of groups_per_test first, since those are disjoint whenever the offsets are tiled
+    groups_per_test = _check_fold_parameters(train_test_ratio, total_training_runs)
+    for c in sorted(range(total_training_runs), key=lambda c: c % groups_per_test):
         groups = _test_groups(train_test_ratio, total_training_runs, c)
         if used.isdisjoint(groups):
             chosen.append(c)

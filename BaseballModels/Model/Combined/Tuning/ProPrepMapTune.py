@@ -15,6 +15,7 @@ from Model.Pro.DataPrep.Prep_Map import PrepMapConfig, BioEncoding, STANDARD_PRE
 from Model.Pro.Model.Player_Model import Recurrent_Model as Pro_Model
 from Model.College.Model.College_Model import RNN_Model as Col_Model
 from Model.Combined.DataPrep.Data_Prep import Combined_Data_Prep, Combined_IO
+from Model.Combined.DataPrep.FoldGeneration import GetDisjointTrainIndices
 from Model.Combined.DataPrep.Player_Dataset import Create_Test_Train_Datasets
 from Model.Combined.Model.Model_Train import TrainAndGraph
 from Model.Combined.Tuning.ProPrepMapTuningData import ProPrepMapTuningData
@@ -45,10 +46,6 @@ _SEARCH_SPACE : dict[PrepMapTuneGroup, dict[str, _IntParameter | _CategoricalPar
         "pca_drop": _IntParameter(0, 2),
     },
 }
-
-# Create_Test_Train_Datasets puts train_idx i and i + 4 in the same split (train_test_ratio=3),
-# so only the first 4 indices have test sets that share no players
-_NUM_DISJOINT_FOLDS = 4
 
 # A fold whose WAR loss ends above this blew up and is retrained (values from DevTesting/test_smoothing.ipynb)
 _BLOWUP_LOSS = {True: 9.5, False: 10.0}
@@ -144,15 +141,13 @@ def TrainFolds(
     WAR loss of each fold, and how many retrains blown up folds needed.
     A fold that is still blown up after max_retries is returned as is, for the caller to handle.
     """
-    if not 1 <= max_repeats <= _NUM_DISJOINT_FOLDS:
-        raise ValueError(f"max_repeats must be in [1, {_NUM_DISJOINT_FOLDS}] to keep test sets disjoint, got {max_repeats}")
     model_kwargs = model_kwargs if model_kwargs is not None else {}
     blowup_loss = blowup_loss if blowup_loss is not None else _BLOWUP_LOSS[is_hitter]
 
     fold_losses : list[float] = []
     retries = 0
     # Repeats use folds whose test sets share no players, so they are independent samples
-    for train_idx in range(max_repeats):
+    for train_idx in GetDisjointTrainIndices(max_repeats):
         train_dataset, test_dataset = Create_Test_Train_Datasets(
             player_list=io_list,
             is_hitter=is_hitter,

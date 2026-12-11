@@ -7,6 +7,7 @@ from Model.Pro.Model.Player_Model import Recurrent_Model as Pro_Model, LayerArch
 from Model.College.Model.College_Model import RNN_Model as Col_Model
 from Model.Pro.Model.Player_Model import *
 from Model.Combined.DataPrep.Data_Prep import Combined_Data_Prep, Combined_IO
+from Model.Combined.DataPrep.FoldGeneration import GetDisjointTrainIndices
 from Model.Combined.DataPrep.Player_Dataset import Create_Test_Train_Datasets
 from Model.Constants import device
 from Model.Combined.Tuning.ProTuningShared import *
@@ -206,7 +207,8 @@ def run_evaluation(
     
     result = MultiHeadEvalResult()
     
-    for i in range(repeats):
+    # Repeats use folds whose test sets share no players, so they are independent samples
+    for i in GetDisjointTrainIndices(repeats):
         train_dataset, test_dataset = Create_Test_Train_Datasets(
                     player_list=io_list, 
                     is_hitter=is_hitter,
