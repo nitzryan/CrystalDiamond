@@ -236,6 +236,10 @@ MONTH_EMB_SIZE = 8
 
 
 
+def GetTimestepFeature(num_timesteps : int, device : torch.device | str = 'cpu') -> torch.Tensor:
+    """<num_timesteps>, 0 for the initialization step.  Capped since few players reach the highest timesteps"""
+    return torch.arange(num_timesteps, dtype=DTYPE, device=device).clamp(max=TIMESTEP_CAP) / TIMESTEP_SCALE
+
 class _ScaleBackboneGradient(torch.autograd.Function):
     @staticmethod
     def forward(ctx, backbone_features, backbone_grad_scale):
@@ -282,9 +286,17 @@ class Recurrent_Model(nn.Module):
                 init_state_arch : LayerArch | None = None,
                 
                 trunk_grad_scales : list[float] | None = None,
+
+                # Give the player bio and/or timestep directly to the WAR head
+                # Temporary options for testing, remove them once it is decided if they are kept
+                tmpconfig_war_head_bio : bool = False,
+                tmpconfig_war_head_timestep : bool = False,
                 ):
         super().__init__()
-        
+
+        self.tmpconfig_war_head_bio = tmpconfig_war_head_bio
+        self.tmpconfig_war_head_timestep = tmpconfig_war_head_timestep
+
         # Insert default hyperparameters
         recurrent_dropout = GetPropertyValue(recurrent_dropout, is_hitter, DEFAULT_DROPOUT, DEFAULT_DROPOUT_P)
         num_layers = GetPropertyValue(num_layers, is_hitter, DEFAULT_PRO_NUM_LAYERS, DEFAULT_PRO_NUM_LAYERS_P)
@@ -360,7 +372,12 @@ class Recurrent_Model(nn.Module):
         # Taking RNN output and making predictions
         num_war_classes = len(output_map.buckets_hitter_war)
         self.data_init = data_arch.Build(input_size, input_size)
-        self.war = war_arch.Build(hidden_size, num_war_classes)
+        war_input_size = hidden_size
+        if tmpconfig_war_head_bio:
+            war_input_size += data_prep.prep_map.bio_size
+        if tmpconfig_war_head_timestep:
+            war_input_size += 1
+        self.war = war_arch.Build(war_input_size, num_war_classes)
         self.level = lvl_arch.Build(hidden_size, len(HITTER_LEVEL_BUCKETS))
         self.pa = pa_arch.Build(hidden_size, len(HITTER_PA_BUCKETS))
         self.yearStats = stats_arch.Build(hidden_size, NUM_LEVELS * stats_size)
@@ -488,7 +505,16 @@ class Recurrent_Model(nn.Module):
         output, _ = nn.utils.rnn.pad_packed_sequence(packedOutput, batch_first=True)
             
         # Output heads
-        output_war          = self.war(ScaleBackboneGradient(output, self.trunk_grad_scales[LOSS_IDX_WAR]))
+        war_input = ScaleBackboneGradient(output, self.trunk_grad_scales[LOSS_IDX_WAR])
+        # Without these the RNN has to remember the bio and count timesteps for the WAR head to use them
+        batch_size, num_timesteps, _ = output.shape
+        if self.tmpconfig_war_head_bio:
+            bios = player_bios.unsqueeze(1).expand(-1, num_timesteps, -1)
+            war_input = torch.cat((war_input, bios), dim=-1)
+        if self.tmpconfig_war_head_timestep:
+            timesteps = GetTimestepFeature(num_timesteps, output.device).view(1, -1, 1).expand(batch_size, -1, -1)
+            war_input = torch.cat((war_input, timesteps), dim=-1)
+        output_war          = self.war(war_input)
         output_level        = self.level(ScaleBackboneGradient(output, self.trunk_grad_scales[LOSS_IDX_LEVEL]))
         output_pa           = self.pa(ScaleBackboneGradient(output, self.trunk_grad_scales[LOSS_IDX_PA]))
         output_yearStats    = self.yearStats(ScaleBackboneGradient(output, self.trunk_grad_scales[LOSS_IDX_STATS]))
@@ -511,6 +537,12 @@ class Recurrent_Model(nn.Module):
     
     @classmethod
     def LoadFromFile(cls, args_file : str, data_prep : Data_Prep):
+        # Intentionally always raised, even for configs that would load correctly, so that this isn't forgotten
+        raise NotImplementedError(
+            "Loading is disabled until saving/loading handles the calibration options. Before removing this: "
+            "remove tmpconfig_war_head_bio and tmpconfig_war_head_timestep (or save them to the json in __init__ and pass them below), and make sure "
+            "GetModelMaps uses the PrepMapConfig (bio) that the model was trained with")
+
         with open(args_file) as file:
             args_dict = json.load(file)
             return cls(

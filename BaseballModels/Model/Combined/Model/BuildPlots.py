@@ -3,6 +3,7 @@ from Model.Combined.Model.GraphPlots.GetTimestepWarBrier import GetTimestepWarBr
 from Model.Combined.Model.GraphPlots.GetTimestepWarLoss import GetTimestepWarLoss
 from Model.Combined.Model.GraphPlots.GetWarDistByDemo import GetWarDistByDemo, SumBuckets, PROSPECT_TYPES, BUCKET_LABELS
 from Model.Combined.Model.GraphPlots.GetWarValueByDemo import GetWarValueByDemo
+from Model.Combined.Model.GraphPlots.GetWarValueByPrediction import GetWarValueByPrediction, PREDICTION_GROUP_LABELS
 from Model.Combined.Model.Graphing import *
 from Model.Pro.Model.Player_Model import Recurrent_Model as Pro_Model
 from Model.College.Model.College_Model import RNN_Model as Col_Model
@@ -119,6 +120,17 @@ def BuildPlots(
         lambda: GraphWarValueCalibrationHeatmap(
             train_war_value, test_war_value, PROSPECT_TYPES, BUCKET_LABELS,
             title="PRO WAR Expected Value Calibration")
+    ))
+
+    # Same, but grouped by the expected WAR instead of the timestep
+    train_war_prediction = GetWarValueByPrediction(pro_network, col_network, train_dataset, is_hitter, batch_size)
+    test_war_prediction = GetWarValueByPrediction(pro_network, col_network, test_dataset, is_hitter, batch_size)
+    plots.append((
+        "By Prospect Type",
+        "PRO WAR Expected Value Calibration by Prediction",
+        lambda: GraphWarValueCalibrationHeatmap(
+            train_war_prediction, test_war_prediction, PROSPECT_TYPES, PREDICTION_GROUP_LABELS,
+            title="PRO WAR Expected Value Calibration by Prediction", ylabel='Expected WAR', log2_lim=1)
     ))
 
     # Loss Per Timestep

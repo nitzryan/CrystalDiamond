@@ -5,7 +5,8 @@ import warnings
 import dataclasses
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Iterable
+from pathlib import Path
+from typing import Any, Callable, Iterable
 
 import optuna
 import pandas as pd
@@ -16,7 +17,7 @@ from Model.Pro.Model.Player_Model import Recurrent_Model as Pro_Model
 from Model.College.Model.College_Model import RNN_Model as Col_Model
 from Model.Combined.DataPrep.Data_Prep import Combined_Data_Prep, Combined_IO
 from Model.Combined.DataPrep.FoldGeneration import GetDisjointTrainIndices
-from Model.Combined.DataPrep.Player_Dataset import Create_Test_Train_Datasets
+from Model.Combined.DataPrep.Player_Dataset import Create_Test_Train_Datasets, Combined_Player_Dataset
 from Model.Combined.Model.Model_Train import TrainAndGraph
 from Model.Combined.Tuning.ProPrepMapTuningData import ProPrepMapTuningData
 from Model.Constants import device
@@ -50,8 +51,13 @@ _SEARCH_SPACE : dict[PrepMapTuneGroup, dict[str, _IntParameter | _CategoricalPar
 # A fold whose WAR loss ends above this blew up and is retrained (values from DevTesting/test_smoothing.ipynb)
 _BLOWUP_LOSS = {True: 9.5, False: 10.0}
 
-_MODEL_NAME_PRO = "../../Models/no_name_pro"
-_MODEL_NAME_COL = "../../Models/no_name_col"
+# Not relative to the working directory, so that this can be used from any folder
+_MODELS_DIR = Path(__file__).resolve().parents[2] / "Models"
+_MODEL_NAME_PRO = str(_MODELS_DIR / "no_name_pro")
+_MODEL_NAME_COL = str(_MODELS_DIR / "no_name_col")
+
+# train_idx, pro_network, col_network, train_dataset, test_dataset
+FoldTrainedCallback = Callable[[int, Pro_Model, Col_Model, Combined_Player_Dataset, Combined_Player_Dataset], None]
 
 def GetTunedParameterNames(groups : list[PrepMapTuneGroup]) -> list[str]:
     return [name for group in groups for name in _SEARCH_SPACE[group]]
@@ -136,10 +142,12 @@ def TrainFolds(
             batch_size : int | None = None,
             num_epochs : int | None = None,
             blowup_loss : float | None = None,
-            max_retries : int = 3) -> tuple[list[float], int]:
+            max_retries : int = 3,
+            on_fold_trained : FoldTrainedCallback | None = None) -> tuple[list[float], int]:
     """
     WAR loss of each fold, and how many retrains blown up folds needed.
     A fold that is still blown up after max_retries is returned as is, for the caller to handle.
+    on_fold_trained is called once for each fold that didn't blow up, while its networks still exist.
     """
     model_kwargs = model_kwargs if model_kwargs is not None else {}
     blowup_loss = blowup_loss if blowup_loss is not None else _BLOWUP_LOSS[is_hitter]
@@ -181,6 +189,9 @@ def TrainFolds(
                 col_model_name=_MODEL_NAME_COL,
             )
             loss = result.best_loss_war
+
+            if on_fold_trained is not None and loss <= blowup_loss:
+                on_fold_trained(train_idx, pro_network, col_network, train_dataset, test_dataset)
 
             del result
             del pro_network

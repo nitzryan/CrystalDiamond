@@ -169,14 +169,14 @@ def GraphClassCalibrationHeatmap(
         title=title, log2_lim=LOG2_LIM)
 
 def GraphWarValueCalibrationHeatmap(
-    train_sums : dict[int, list["WarValueSums"]],   # prospect type -> one per timestep bucket
+    train_sums : dict[int, list["WarValueSums"]],   # prospect type -> one per bucket (row)
     test_sums : dict[int, list["WarValueSums"]],
     prospect_types : dict[int, str],
     bucket_labels : list[str],
     title : str = "",
+    ylabel : str = 'Timestep',
+    log2_lim : int = 2, # Colour clipped at 1/4x .. 4x (1 = 1/2x .. 2x); text still shows the real ratio
 ) -> Figure:
-    LOG2_LIM = 2 # Colour clipped at 1/4x .. 4x; text still shows the real ratio
-
     def build_grid(sums : dict[int, list["WarValueSums"]]):
         demos = list(prospect_types)
         num_cols = len(demos) + 1 # + All
@@ -189,8 +189,9 @@ def GraphWarValueCalibrationHeatmap(
             exp_all = sum(c.expected for c in cells)
             act_all = sum(c.actual for c in cells)
             n_all = sum(c.count for c in cells)
+            players_all = sum(c.players for c in cells)
             row_counts.append(n_all)
-            cells.append(type(cells[0])(expected=exp_all, actual=act_all, count=n_all))
+            cells.append(type(cells[0])(expected=exp_all, actual=act_all, count=n_all, players=players_all))
             for c, cell in enumerate(cells):
                 if cell.count == 0:
                     texts[b][c] = "no data"
@@ -199,20 +200,23 @@ def GraphWarValueCalibrationHeatmap(
                 act_mean = cell.actual / cell.count
                 diff = f"{exp_mean - act_mean:+.2f} WAR"
                 means = f"{exp_mean:.2f} vs {act_mean:.2f}"
+                n_text = f"n={cell.count}"
+                if cell.players > 0:
+                    n_text += f"\nplayers={cell.players}"
                 if act_mean == 0:
-                    texts[b][c] = f"0 actual\n{diff}\n{means}\nn={cell.count}"
+                    texts[b][c] = f"0 actual\n{diff}\n{means}\n{n_text}"
                     zero_cells.append((b, c))
                 else:
                     r = exp_mean / act_mean
-                    values[b, c] = np.clip(np.log2(r), -LOG2_LIM, LOG2_LIM) if r > 0 else -LOG2_LIM
-                    texts[b][c] = f"{r:.2f}x\n{diff}\n{means}\nn={cell.count}"
+                    values[b, c] = np.clip(np.log2(r), -log2_lim, log2_lim) if r > 0 else -log2_lim
+                    texts[b][c] = f"{r:.2f}x\n{diff}\n{means}\n{n_text}"
         row_labels = [f"{label}\nn={int(n)}" for label, n in zip(bucket_labels, row_counts)]
         return np.ma.masked_invalid(values), texts, zero_cells, row_labels
 
     return DrawCalibrationHeatmaps(
         [("Train", *build_grid(train_sums)), ("Test", *build_grid(test_sums))],
         col_labels=list(prospect_types.values()) + ["All"], xlabel='Prospect Type',
-        title=title, log2_lim=LOG2_LIM, cbar_label='Expected / Actual WAR (mean)')
+        title=title, log2_lim=log2_lim, cbar_label='Expected / Actual WAR (mean)', ylabel=ylabel)
 
 def DrawCalibrationHeatmaps(
     grids : list[tuple[str, np.ma.MaskedArray, list[list[str]], list[tuple[int, int]], list[str]]], # (name, log2 values, cell texts, hatched cells, row labels)
@@ -221,6 +225,7 @@ def DrawCalibrationHeatmaps(
     title : str,
     log2_lim : int,
     cbar_label : str = 'Predicted / Actual',
+    ylabel : str = 'Timestep',
 ) -> Figure:
     # Grids stacked vertically, sharing one diverging colour scale centred on 1x
     cmap = plt.get_cmap('RdBu_r').copy() # Red = over-predicted, blue = under-predicted
@@ -242,7 +247,7 @@ def DrawCalibrationHeatmaps(
         ax.set_yticks(range(len(row_labels)))
         ax.set_yticklabels(row_labels)
         ax.tick_params(labelsize=11)
-        ax.set_ylabel('Timestep', fontsize=12)
+        ax.set_ylabel(ylabel, fontsize=12)
         ax.set_title(name, fontsize=14)
 
     ticks = list(range(-log2_lim, log2_lim + 1))

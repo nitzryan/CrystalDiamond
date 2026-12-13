@@ -26,6 +26,10 @@ assert NUM_MODEL_VARIANTS % (TRAIN_TEST_RATIO + 1) == 0
 DTYPE = torch.float32
 DTYPE_NUMPY = np.float32
 
+# Timestep (months played, not calendar time) given to the WAR head if enabled
+TIMESTEP_CAP = 50       # 99th percentile of timesteps where a player is still a prospect
+TIMESTEP_SCALE = 10     # Gives roughly the same spread as the normalized inputs
+
 TOTAL_WAR_BUCKETS = torch.tensor([0,1,5,10,20,30,np.inf], dtype=DTYPE)
 HITTER_PEAK_WAR_BUCKETS = torch.tensor([0, 0.5, 1, 2, 3, 4, 5, 7, np.inf], dtype=DTYPE)
 HITTER_LEVEL_BUCKETS = torch.tensor([1,2,3,4,5,6,7,8], dtype=DTYPE)
