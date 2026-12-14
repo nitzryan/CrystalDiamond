@@ -11,6 +11,8 @@ from Model.Pro.DataPrep.Data_Prep import Data_Prep
 from Model.Pro.DataPrep.Output_StatAggregation import NUM_HITTER_STATS, NUM_HITTER_BUCKETS_PER_STAT, NUM_PITCHER_STATS, NUM_PITCHER_BUCKETS_PER_STAT
 from Model.Constants import *
 
+_FILE_VERSION = "1.0"
+
 # Keeps activation variance constant across hidden layers
 _NONLIN_GAIN = {
     F.relu:       init.calculate_gain('relu'),
@@ -286,16 +288,8 @@ class Recurrent_Model(nn.Module):
                 init_state_arch : LayerArch | None = None,
                 
                 trunk_grad_scales : list[float] | None = None,
-
-                # Give the player bio and/or timestep directly to the WAR head
-                # Temporary options for testing, remove them once it is decided if they are kept
-                tmpconfig_war_head_bio : bool = False,
-                tmpconfig_war_head_timestep : bool = False,
                 ):
         super().__init__()
-
-        self.tmpconfig_war_head_bio = tmpconfig_war_head_bio
-        self.tmpconfig_war_head_timestep = tmpconfig_war_head_timestep
 
         # Insert default hyperparameters
         recurrent_dropout = GetPropertyValue(recurrent_dropout, is_hitter, DEFAULT_DROPOUT, DEFAULT_DROPOUT_P)
@@ -324,6 +318,8 @@ class Recurrent_Model(nn.Module):
         if save_name is not None:
             with open(save_name, "w") as f:
                 config = {
+                    "version": _FILE_VERSION,
+                    
                     "input_size": input_size,
                     "is_hitter": is_hitter,
                     
@@ -372,11 +368,8 @@ class Recurrent_Model(nn.Module):
         # Taking RNN output and making predictions
         num_war_classes = len(output_map.buckets_hitter_war)
         self.data_init = data_arch.Build(input_size, input_size)
-        war_input_size = hidden_size
-        if tmpconfig_war_head_bio:
-            war_input_size += data_prep.prep_map.bio_size
-        if tmpconfig_war_head_timestep:
-            war_input_size += 1
+        war_input_size = hidden_size + data_prep.prep_map.bio_size + 1 # Bio and Timestep fed at every step
+        
         self.war = war_arch.Build(war_input_size, num_war_classes)
         self.level = lvl_arch.Build(hidden_size, len(HITTER_LEVEL_BUCKETS))
         self.pa = pa_arch.Build(hidden_size, len(HITTER_PA_BUCKETS))
@@ -508,12 +501,13 @@ class Recurrent_Model(nn.Module):
         war_input = ScaleBackboneGradient(output, self.trunk_grad_scales[LOSS_IDX_WAR])
         # Without these the RNN has to remember the bio and count timesteps for the WAR head to use them
         batch_size, num_timesteps, _ = output.shape
-        if self.tmpconfig_war_head_bio:
-            bios = player_bios.unsqueeze(1).expand(-1, num_timesteps, -1)
-            war_input = torch.cat((war_input, bios), dim=-1)
-        if self.tmpconfig_war_head_timestep:
-            timesteps = GetTimestepFeature(num_timesteps, output.device).view(1, -1, 1).expand(batch_size, -1, -1)
-            war_input = torch.cat((war_input, timesteps), dim=-1)
+        
+        # Attach bio, timestep for war loss to help fix calibration
+        bios = player_bios.unsqueeze(1).expand(-1, num_timesteps, -1)
+        war_input = torch.cat((war_input, bios), dim=-1)
+        timesteps = GetTimestepFeature(num_timesteps, output.device).view(1, -1, 1).expand(batch_size, -1, -1)
+        war_input = torch.cat((war_input, timesteps), dim=-1)
+        
         output_war          = self.war(war_input)
         output_level        = self.level(ScaleBackboneGradient(output, self.trunk_grad_scales[LOSS_IDX_LEVEL]))
         output_pa           = self.pa(ScaleBackboneGradient(output, self.trunk_grad_scales[LOSS_IDX_PA]))
@@ -537,14 +531,14 @@ class Recurrent_Model(nn.Module):
     
     @classmethod
     def LoadFromFile(cls, args_file : str, data_prep : Data_Prep):
-        # Intentionally always raised, even for configs that would load correctly, so that this isn't forgotten
-        raise NotImplementedError(
-            "Loading is disabled until saving/loading handles the calibration options. Before removing this: "
-            "remove tmpconfig_war_head_bio and tmpconfig_war_head_timestep (or save them to the json in __init__ and pass them below), and make sure "
-            "GetModelMaps uses the PrepMapConfig (bio) that the model was trained with")
-
         with open(args_file) as file:
             args_dict = json.load(file)
+            
+            # Validate current
+            file_version = "0" if not "version" in args_dict else args_dict["version"]
+            if file_version != _FILE_VERSION:
+                raise ValueError(f"Invalid File Version: {_FILE_VERSION} expected, {file_version} found")
+            
             return cls(
                 input_size=args_dict["input_size"],
                 data_prep=data_prep,

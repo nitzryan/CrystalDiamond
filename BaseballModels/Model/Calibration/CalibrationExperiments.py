@@ -19,7 +19,11 @@ class CalibrationExperiment:
     use_war_head_timestep : bool = False    # Timestep given directly to the WAR head
 
     def GetPrepMapConfig(self) -> PrepMapConfig:
-        return PrepMapConfig(bio=BioEncoding.PickByType if self.use_pick_by_type else BioEncoding.Full)
+        if self.use_pick_by_type:
+            print("Use Pick By Type does nothing for new models, kept for supporting old runs")
+        if self.use_war_head_bio != self.use_war_head_timestep:
+            print("War Head Split not supported, either enables both, kept for supporting old runs")
+        return PrepMapConfig(bio=BioEncoding.Full)
 
 @dataclass
 class ExperimentResults:
@@ -72,8 +76,8 @@ def RunExperiments(
                 io_list=io_list,
                 is_hitter=tuning_data.is_hitter,
                 model_kwargs={
-                    "tmpconfig_war_head_bio": e.use_war_head_bio,
-                    "tmpconfig_war_head_timestep": e.use_war_head_timestep},
+                    # Insert temp pairs here
+                    },
                 num_epochs=num_epochs,
                 blowup_loss=blowup_loss))
             _SaveResults(results, results_file)

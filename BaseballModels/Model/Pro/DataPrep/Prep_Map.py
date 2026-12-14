@@ -186,8 +186,7 @@ from enum import Enum
 class BioEncoding(Enum):
     Full = "Full"               # Signing age, log draft pick, log signing rank, prospect type
     NoSignRank = "NoSignRank"   # Full without the signing rank, which mostly duplicates the draft pick
-    AgeOnly = "AgeOnly"         # Signing age only (statsonly_prep_map)
-    PickByType = "PickByType"   # Full, but with separate picks for College/HS and a flag for players that were not drafted
+    AgeOnly = "AgeOnly"         # Signing age only
 
 @dataclass(frozen=True)
 class PrepMapConfig:
@@ -206,35 +205,10 @@ class PrepMapConfig:
 # Matches base_prep_map, used by the trained models
 STANDARD_PREP_MAP_CONFIG = PrepMapConfig()
 
-# Matches DbEnums.ProspectType
-_PROSPECT_COLLEGE = 1
-_PROSPECT_HS = 2
-_PROSPECT_INTL = 3
-
-# Draft pick and signing rank of players that were not drafted (set in ModelPlayers.cs)
-_NO_PICK = 2000
-
-def _PickValue(pick : int) -> float:
-    # 0 if not drafted, higher for earlier picks
-    return math.log10(_NO_PICK / pick)
-
-def _MapBioPickByType(p : DB_Model_Players) -> list[float]:
-    pick_value = _PickValue(p.draftPick)
-    return [
-        p.ageAtSigningYear,
-        1 if p.prospectType == _PROSPECT_HS else 0,     # College is neither HS or Intl
-        1 if p.prospectType == _PROSPECT_INTL else 0,
-        1 if p.draftPick < _NO_PICK else 0,
-        pick_value if p.prospectType == _PROSPECT_COLLEGE else 0,
-        pick_value if p.prospectType == _PROSPECT_HS else 0,
-        _PickValue(p.draftSignRank),
-    ]
-
 _BIO_MAPS : dict[BioEncoding, tuple[Callable[[DB_Model_Players], list[float]], int]] = {
     BioEncoding.Full: (base_prep_map.map_bio, 4),
     BioEncoding.NoSignRank: (lambda p : [p.ageAtSigningYear, math.log10(p.draftPick), p.prospectType], 3),
     BioEncoding.AgeOnly: (statsonly_prep_map.map_bio, 1),
-    BioEncoding.PickByType: (_MapBioPickByType, 7),
 }
 
 # Number of values each map returns, before any PCA components are dropped
