@@ -50,6 +50,7 @@ class _PlayerSums:
     count : np.ndarray
     expected : np.ndarray
     loss : np.ndarray
+    sq_err : np.ndarray     # (expected - actual) ** 2
 
 def PoolFolds(records : list[WarCalibrationRecords]) -> WarCalibrationRecords:
     """Joins the test records of folds whose test sets share no players (see GetDisjointTrainIndices)"""
@@ -122,7 +123,8 @@ def _SumByPlayer(
     return _PlayerSums(
         count=sum_values(torch.ones_like(records.expected)),
         expected=sum_values(records.expected),
-        loss=sum_values(records.loss))
+        loss=sum_values(records.loss),
+        sq_err=sum_values((records.expected - records.actual[records.player_idx.long()]) ** 2))
 
 def _SummarizeCell(
     records : WarCalibrationRecords,
@@ -142,11 +144,12 @@ def _SummarizeCell(
         nan = float('nan')
         return WarCalibrationCell(
             group=group, bucket=bucket, players=0, players_over_10=0, count=0, expected=nan, actual=nan,
-            ratio=nan, ratio_low=nan, ratio_high=nan, model_gap=nan, bucket_gap=nan, loss=nan)
+            ratio=nan, ratio_low=nan, ratio_high=nan, model_gap=nan, bucket_gap=nan, loss=nan, rmse=nan)
 
     count = count[mask]
     expected = sums.expected[:, buckets].sum(axis=1)[mask]
     loss = sums.loss[:, buckets].sum(axis=1)[mask]
+    sq_err = sums.sq_err[:, buckets].sum(axis=1)[mask]
     player_war = records.actual.numpy()[mask]
     actual = player_war * count
     true_bucket = records.true_bucket.numpy()[mask] * count
@@ -167,6 +170,7 @@ def _SummarizeCell(
         model_gap=(expected.sum() - true_bucket.sum()) / total,
         bucket_gap=(true_bucket.sum() - actual.sum()) / total,
         loss=loss.sum() / total,
+        rmse=float(np.sqrt(sq_err.sum() / total)),
     )
 
 def _ResampleRatio(expected : np.ndarray, actual : np.ndarray, num_resamples : int, seed : int) -> tuple[float, float]:

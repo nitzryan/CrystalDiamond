@@ -123,9 +123,10 @@ def CompareCalibration(
     """
     A column of WarCalibrationCell for every cell and experiment, as the mean and standard deviation across repeats.
     The standard deviation is how much a cell moves from training alone, smaller differences than that are not real.
+    loss and rmse can only be grouped by timestep, see the error below.
     """
-    if value == "loss" and group_by == 'prediction':
-        raise ValueError("Each experiment has different player-timesteps in each prediction group, so their losses can't be compared")
+    if value in ("loss", "rmse") and group_by == 'prediction':
+        raise ValueError(f"Each experiment has different player-timesteps in each prediction group, so their {value} can't be compared")
 
     summaries = pd.concat([
         SummarizeResult(r, group_by, dataset, num_resamples=0).assign(experiment=name)

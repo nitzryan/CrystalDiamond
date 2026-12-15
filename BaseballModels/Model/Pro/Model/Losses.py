@@ -82,6 +82,14 @@ def Position_Classification_Loss(pred_positions, actual_positions, masks):
         l += (loss(pred_positions[:,x,:], actual_positions[:,x,:]) * masks[:,x]).sum()
     return l
     
+def Regression_Loss(pred : torch.Tensor, actual : torch.Tensor, masks : torch.Tensor):
+    # pred: <B, T, 1>; actual: <B>, same value for every timestep; masks: <B, T_full>
+    time_steps = pred.size(1)
+    masks = masks[:, :time_steps]
+
+    loss = (pred.squeeze(-1) - actual.unsqueeze(1)) ** 2
+    return (loss * masks).sum()
+
 def Classification_Loss(pred : torch.Tensor, actual : torch.Tensor, masks : torch.Tensor):
     # Clip masks to match prediction time dimension
     time_steps = pred.size(1)

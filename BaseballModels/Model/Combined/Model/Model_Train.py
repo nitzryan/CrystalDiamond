@@ -39,8 +39,17 @@ def TrainAndGraph(
     pro_model_name : str = "no_name_pro",
     col_model_name : str = "no_name_col",
     timestep_pct_cutoff : float = 1.0,
+    # Test-only: fresh (pro, col) networks, with the pro network built with war_regression=True.  When given, those are
+    # trained after this pair with the same settings, and the plots are only the classification vs L2 WAR comparison
+    war_regression_networks : tuple[Pro_Model, Col_Model] | None = None,
 ) -> TrainResults:
-    
+
+    if war_regression_networks is not None:
+        if not should_output:
+            raise ValueError("war_regression_networks is only used for plots, requires should_output=True")
+        if pro_network.war_regression or not war_regression_networks[0].war_regression:
+            raise ValueError("war_regression_networks[0] must be the only pro network built with war_regression=True")
+
     num_pro_elements = NUM_ELEMENTS
     num_epochs = GetPropertyValue(num_epochs, is_hitter, DEFAULT_NUM_EPOCHS, DEFAULT_NUM_EPOCHS_P)
     batch_size = GetPropertyValue(batch_size, is_hitter, DEFAULT_BATCH_SIZE, DEFAULT_BATCH_SIZE_P)
@@ -97,9 +106,27 @@ def TrainAndGraph(
             
     if should_output:
         print(f"End result loss={test_result.avg_loss[LOSS_IDX_WAR]}")
+
+        if war_regression_networks is not None:
+            reg_pro_network, reg_col_network = war_regression_networks
+            TrainAndGraph(
+                pro_network=reg_pro_network,
+                col_network=reg_col_network,
+                train_dataset=train_dataset,
+                test_dataset=test_dataset,
+                is_hitter=is_hitter,
+                num_epochs=num_epochs,
+                batch_size=batch_size,
+                should_output=False,
+                show_progress_bar=True,
+                pro_model_name=pro_model_name + "_l2",
+                col_model_name=col_model_name + "_l2",
+            )
+
         BuildPlots(epoch_counter=epoch_counter, train_history=train_history, test_history=test_history,
             element_list=element_list, pro_network=pro_network, col_network=col_network, train_dataset=train_dataset,
-            test_dataset=test_dataset, is_hitter=is_hitter, batch_size=batch_size, timestep_pct_cutoff=timestep_pct_cutoff)
+            test_dataset=test_dataset, is_hitter=is_hitter, batch_size=batch_size, timestep_pct_cutoff=timestep_pct_cutoff,
+            war_regression_networks=war_regression_networks)
         
     test_losses = []
     for n in range(num_elements):

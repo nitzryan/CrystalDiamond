@@ -52,6 +52,7 @@ class WarCalibrationCell:
     model_gap : float       # expected - true_bucket, what the network is responsible for
     bucket_gap : float      # true_bucket - actual, from using the same bucket averages for every player
     loss : float
+    rmse : float            # Root mean squared error of expected vs actual WAR, same as the TrainAndGraph classification vs L2 comparison
 
 @dataclass
 class WarCalibrationResult:

@@ -298,6 +298,30 @@ def GraphTimestepBSS(
         plt.close(fig)
     return fig
 
+def GraphTimestepCompare(
+    timesteps : list[int],
+    series : dict[str, list[float]],
+    pct : list[float],
+    ylabel : str = "",
+    title : str = "",
+    styles : dict[str, dict] | None = None, # Optional plot kwargs per series label, e.g. color/linestyle
+) -> Figure:
+    # One line per series, plus % of samples on a second axis
+    fig, ax1 = plt.subplots()
+    for label, values in series.items():
+        ax1.plot(timesteps, values, label=label, **(styles or {}).get(label, {}))
+    ax1.set_xlabel('Timestep')
+    ax1.set_ylabel(ylabel)
+    ax1.legend(loc='upper right')
+
+    ax2 = ax1.twinx()
+    ax2.plot(timesteps, pct, color='green', linestyle=':')
+    ax2.set_ylabel('% of Samples', color='green')
+    ax2.tick_params(axis='y', labelcolor='green')
+
+    plt.title(title)
+    return fig
+
 def GraphTimestepDecomposition(
     result : TimestepBrierResult, title : str = "", show : bool = True
 ) -> Figure:

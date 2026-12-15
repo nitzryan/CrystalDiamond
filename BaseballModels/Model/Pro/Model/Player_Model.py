@@ -30,13 +30,15 @@ class LayerArch(nn.Module):
         self.nonlin = nonlin
         self.layers = None
 
-    def Build(self, hidden_size: int, output_size: int):
+    def Build(self, hidden_size: int, output_size: int) -> 'LayerArch':
+        # Returns a new instance, the DEFAULT_*_ARCH objects are shared by every model so they must not hold layers
         layers = [nn.Linear(hidden_size, self.layer_size)]
         for _ in range(self.num_layers - 2):
             layers.append(nn.Linear(self.layer_size, self.layer_size))
         layers.append(nn.Linear(self.layer_size, output_size))
-        self.layers = nn.ModuleList(layers)
-        return self
+        built = LayerArch(self.layer_size, self.num_layers, self.nonlin)
+        built.layers = nn.ModuleList(layers)
+        return built
 
     def InitWeights(self, *, output_gain: float = 1.0, class_probs : list[float] | None = None):
         # Hidden layers: He-style normal, fan_in, scaled for this arch's nonlinearity
@@ -288,6 +290,10 @@ class Recurrent_Model(nn.Module):
                 init_state_arch : LayerArch | None = None,
                 
                 trunk_grad_scales : list[float] | None = None,
+
+                # Test-only: WAR head as L2 regression instead of bucket classification, to periodically recheck that
+                # classification is better. Only meant for TrainAndGraph(war_regression_networks=...), can't be loaded
+                war_regression : bool = False,
                 ):
         super().__init__()
 
@@ -348,6 +354,9 @@ class Recurrent_Model(nn.Module):
                     "weight_decay": weight_decay,
                     "learning_rates": learning_rates,
                     "trunk_grad_scales": self.trunk_grad_scales,
+
+                    # Test-only, LoadFromFile refuses these
+                    "war_regression": war_regression,
                 }
                 json.dump(config, f, indent=2)
         
@@ -370,7 +379,13 @@ class Recurrent_Model(nn.Module):
         self.data_init = data_arch.Build(input_size, input_size)
         war_input_size = hidden_size + data_prep.prep_map.bio_size + 1 # Bio and Timestep fed at every step
         
-        self.war = war_arch.Build(war_input_size, num_war_classes)
+        self.war_regression = war_regression
+        self.war = war_arch.Build(war_input_size, 1 if war_regression else num_war_classes)
+
+        # Used to convert L2 regression output back to WAR
+        war_prefix = "__hit" if is_hitter else "__pit"
+        self.war_mean = getattr(data_prep, war_prefix + "_prospect_value_means").item()
+        self.war_std = getattr(data_prep, war_prefix + "_prospect_value_devs").item()
         self.level = lvl_arch.Build(hidden_size, len(HITTER_LEVEL_BUCKETS))
         self.pa = pa_arch.Build(hidden_size, len(HITTER_PA_BUCKETS))
         self.yearStats = stats_arch.Build(hidden_size, NUM_LEVELS * stats_size)
@@ -402,8 +417,11 @@ class Recurrent_Model(nn.Module):
         # Initialize weights
         self.data_init.InitWeights()
         self.init_hidden.InitWeights()
-        self.war.InitWeights(class_probs=[0.919, 0.028, 0.021, 0.013, 0.013, 0.003, 0.002] if is_hitter else \
-                                         [0.899, 0.051, 0.031, 0.012, 0.006, 0.001, 0.001])
+        if war_regression:
+            self.war.InitWeights()
+        else:
+            self.war.InitWeights(class_probs=[0.919, 0.028, 0.021, 0.013, 0.013, 0.003, 0.002] if is_hitter else \
+                                             [0.899, 0.051, 0.031, 0.012, 0.006, 0.001, 0.001])
         self.level.InitWeights(class_probs=[0.162, 0.176, 0.140, 0.143, 0.105, 0.047, 0.093, 0.134] if is_hitter else \
                                            [0.194, 0.165, 0.123, 0.147, 0.103, 0.048, 0.103, 0.117])
         self.pa.InitWeights(class_probs=[0.890, 0.026, 0.009, 0.017, 0.013, 0.016, 0.029] if is_hitter else \
@@ -460,6 +478,15 @@ class Recurrent_Model(nn.Module):
     
     def GetInitStateSize(self) -> int:
         return self.init_state_size
+
+    def WarRegressionToWar(self, output_war : torch.Tensor) -> torch.Tensor:
+        """L2 regression output <N, T, 1> -> WAR <N, T>, floored at 0 to match the regression target"""
+        return (output_war.squeeze(-1) * self.war_std + self.war_mean).clamp(min=0)
+
+    def WarRegressionTarget(self, war_values : torch.Tensor) -> torch.Tensor:
+        """Normalized WAR <N, 1> -> normalized WAR floored at 0 <N>.  Matches classification, where bucket 0 is valued at 0"""
+        war = (war_values.squeeze(-1) * self.war_std + self.war_mean).clamp(min=0)
+        return (war - self.war_mean) / self.war_std
     
     def forward(self, x, lengths, pt_levelYearGames, i0, player_demo, player_bios, months):
         # Get entries for valid length
@@ -538,7 +565,10 @@ class Recurrent_Model(nn.Module):
             file_version = "0" if not "version" in args_dict else args_dict["version"]
             if file_version != _FILE_VERSION:
                 raise ValueError(f"Invalid File Version: {_FILE_VERSION} expected, {file_version} found")
-            
+
+            if args_dict.get("war_regression", False):
+                raise ValueError("Test-Only model loaded: war_regression=True")
+
             return cls(
                 input_size=args_dict["input_size"],
                 data_prep=data_prep,

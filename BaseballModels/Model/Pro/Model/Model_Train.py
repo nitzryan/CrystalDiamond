@@ -1,5 +1,5 @@
 import torch
-from Model.Constants import device
+from Model.Constants import device, TOTAL_WAR_BUCKETS
 from Model.Pro.Model.Player_Model import Recurrent_Model
 from Model.Combined.Model.GetWarClassCounts import *
 from Model.Combined.Utilities.Types import *
@@ -38,7 +38,7 @@ def GetLossesPro(
   output_war, output_level, output_pa, output_stats, output_pos, output_pt, output_mlbwar = network(data, length, pt_levelYearGames, i0, player_demo, player_bios, months)
   
   # Move targets and masks to GPU
-  target_war, target_level, target_pa, target_yearStats, target_yearPos, target_pt, target_mlbwar = targets
+  target_war, target_level, target_pa, target_yearStats, target_yearPos, target_pt, target_mlbwar, target_war_value = targets
   mask_labels, mask_stats, mask_year, mask_mlbwar = masks
   
   target_war = target_war[mask_valid].to(device, non_blocking=True)
@@ -56,11 +56,22 @@ def GetLossesPro(
   
   # Track per-class WAR prediction/actual counts over valid timesteps
   with torch.no_grad():
-    war_predicted_counts, war_actual_counts = GetWarClassCounts(output_war, target_war, mask_labels)
-    brier_per_class_sum, brier_count = Brier_Score(torch.softmax(output_war, dim=-1), target_war, mask_labels)
-  
+    if network.war_regression:
+      # Test-only L2 model has no class probabilities and these are never plotted for it, placeholders so TestOrTrain works
+      num_war_classes = len(TOTAL_WAR_BUCKETS)
+      war_predicted_counts = torch.zeros(num_war_classes)
+      war_actual_counts = torch.ones(num_war_classes)
+      brier_per_class_sum, brier_count = torch.zeros(num_war_classes), torch.tensor(1.0)
+    else:
+      war_predicted_counts, war_actual_counts = GetWarClassCounts(output_war, target_war, mask_labels)
+      brier_per_class_sum, brier_count = Brier_Score(torch.softmax(output_war, dim=-1), target_war, mask_labels)
+
   # Get losses
-  loss_war = Classification_Loss(output_war, target_war, mask_labels)
+  if network.war_regression:
+    target_war_value = network.WarRegressionTarget(target_war_value[mask_valid].to(device, non_blocking=True))
+    loss_war = Regression_Loss(output_war, target_war_value, mask_labels)
+  else:
+    loss_war = Classification_Loss(output_war, target_war, mask_labels)
   loss_level = Classification_Loss(output_level, target_level, mask_labels)
   loss_pa = Classification_Loss(output_pa, target_pa, mask_labels)
   

@@ -141,6 +141,7 @@ class Combined_Player_Dataset(torch.utils.data.Dataset):
             self.pro_o_positions[batch_indices],
             self.pro_o_pt[batch_indices],
             self.pro_o_mlb_war[batch_indices],
+            self.pro_o_war_values[batch_indices], # Normalized WAR, only used by L2 regression test
         )
 
         pro_masks = (

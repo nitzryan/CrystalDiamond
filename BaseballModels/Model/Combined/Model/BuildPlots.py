@@ -4,6 +4,7 @@ from Model.Combined.Model.GraphPlots.GetTimestepWarLoss import GetTimestepWarLos
 from Model.Combined.Model.GraphPlots.GetWarDistByDemo import GetWarDistByDemo, SumBuckets, PROSPECT_TYPES, BUCKET_LABELS
 from Model.Combined.Model.GraphPlots.GetWarValueByDemo import GetWarValueByDemo
 from Model.Combined.Model.GraphPlots.GetWarValueByPrediction import GetWarValueByPrediction, PREDICTION_GROUP_LABELS
+from Model.Combined.Model.GraphPlots.CompareWarRegression import BuildWarRegressionPlots
 from Model.Combined.Model.Graphing import *
 from Model.Pro.Model.Player_Model import Recurrent_Model as Pro_Model
 from Model.College.Model.College_Model import RNN_Model as Col_Model
@@ -21,7 +22,16 @@ def BuildPlots(
     is_hitter : bool,
     batch_size : int,
     timestep_pct_cutoff : float,
+    war_regression_networks : tuple[Pro_Model, Col_Model] | None = None,
 ) -> list[tuple[str, "callable"]]:
+    # Test-only classification vs L2 regression run: only the comparison is wanted, skip all other plots
+    if war_regression_networks is not None:
+        reg_pro_network, reg_col_network = war_regression_networks
+        ShowPlotDropdown(BuildWarRegressionPlots(
+            pro_network, col_network, reg_pro_network, reg_col_network,
+            train_dataset, test_dataset, is_hitter, batch_size, timestep_pct_cutoff))
+        return
+
     num_war_classes = len(train_history[0].pro_war_dist.pred_pct)
     col_num_war_classes = len(train_history[0].col_war_dist.pred_pct)
     

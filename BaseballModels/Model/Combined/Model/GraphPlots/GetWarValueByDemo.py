@@ -48,7 +48,10 @@ def IterWarValues(
     for output_war, _, mask_labels, _, player_demo, mlb_ids in \
             IterWarOutputs(pro_network, col_network, dataset, is_hitter, batch_size):
         T = output_war.shape[1]
-        expected = WarExpectedValue(torch.softmax(output_war, dim=-1), war_bucket_averages)  # <N, T>
+        if pro_network.war_regression:
+            expected = pro_network.WarRegressionToWar(output_war)                               # <N, T>
+        else:
+            expected = WarExpectedValue(torch.softmax(output_war, dim=-1), war_bucket_averages)  # <N, T>
         actual = torch.tensor([actual_war.get(int(i), float('nan')) for i in mlb_ids.tolist()],
                               dtype=expected.dtype, device=expected.device)                 # <N>
         valid = (mask_labels[:, :T] == 1) & ~torch.isnan(actual).unsqueeze(1)                # <N, T>
